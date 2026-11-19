@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kerno · Cards</title>
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <link rel="stylesheet" href="/static/css/reset.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <span class="brand">kerno</span>
+    <nav class="main-nav">
+      <a href="index.html">Dashboard</a>
+      <a href="cards.html">Cards</a>
+      <a href="feynman.html">Feynman</a>
+      <a href="math.html">Cálculo</a>
+    </nav>
+    <div class="user-area">
+      <span id="user-label"></span>
+      <button class="btn btn-small" type="button" data-logout>Sair</button>
+    </div>
+  </header>
+  <main>
+    <h1 class="page-title">Biblioteca de estudo</h1>
+    <p class="page-subtitle">Aqui nascem as matérias e os tópicos. Um card começa no backlog, entra na semana quando você o aloca e amadurece conforme você estuda e revisa.</p>
+
+    <div class="workspace">
+      <aside class="side-panel">
+        <h2>Matérias por área</h2>
+        <p class="muted">Clique em uma matéria para usá-la no próximo card. Cada área aparece uma única vez, sem variações de maiúscula ou acento.</p>
+        <div id="subject-palette"></div>
+        <button class="btn btn-primary" id="new-subject" type="button">+ Nova matéria</button>
+      </aside>
+      <div>
+        <section class="card">
+          <h2>Novo card de estudo</h2>
+          <p class="muted" style="margin-bottom:14px">Escolha a matéria na lateral, descreva o que você quer dominar e deixe o status com o sistema. O caminho é: backlog → em andamento → dominado.</p>
+          <div id="selected-subject" class="selected-subject">
+            <span class="placeholder">Selecione uma matéria na lateral para começar.</span>
+          </div>
+          <form id="card-form" class="form-grid">
+            <div><label for="card-title">Título</label><input id="card-title" name="title" required></div>
+            <div>
+              <label for="card-difficulty">Dificuldade</label>
+              <select id="card-difficulty" name="difficulty">
+                <option value="1">1</option><option value="2">2</option>
+                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+              </select>
+            </div>
+            <div style="grid-column:1/-1">
+              <label for="card-description">Descrição / link da aula</label>
+              <textarea id="card-description" name="description" style="min-height:80px"></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit">Criar card</button>
+          </form>
+        </section>
+
+        <section class="card" style="margin-top:18px">
+          <h2>Cards já criados</h2>
+          <p class="muted" style="margin-top:4px">Use Editar para ajustar o conteúdo, Feynman para explicar o tópico em voz alta e Excluir para limpar a biblioteca.</p>
+          <div id="card-list" class="list" style="margin-top:16px"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <div id="toast-root"></div>
+  <script type="module" src="/static/js/cards.js"></script>
+</body>
+</html>

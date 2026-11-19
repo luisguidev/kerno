@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kerno · Dashboard</title>
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <link rel="stylesheet" href="/static/css/reset.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <span class="brand">kerno</span>
+    <nav class="main-nav">
+      <a href="index.html">Dashboard</a>
+      <a href="cards.html">Cards</a>
+      <a href="feynman.html">Feynman</a>
+      <a href="math.html">Cálculo</a>
+    </nav>
+    <div class="user-area">
+      <span id="user-label"></span>
+      <button class="btn btn-small" type="button" data-logout>Sair</button>
+    </div>
+  </header>
+  <main>
+    <h1 class="page-title">Seu plano de estudos</h1>
+    <p class="page-subtitle">A semana atual e a próxima ficam sempre à vista. Monte sua rotina arrastando cards do backlog para cada dia — e traga qualquer card de volta quando o plano mudar.</p>
+
+    <div class="workspace">
+      <aside class="side-panel" id="backlog-panel">
+        <h2>Backlog de cards</h2>
+        <p class="muted">Tópicos que ainda não entraram na rotina. Arraste para um dia para planejar ou solte aqui para guardar.</p>
+        <div id="backlog-groups"></div>
+      </aside>
+      <div>
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <button class="btn" id="prev-week" type="button">&larr; Explorar semana anterior</button>
+            <button class="btn" id="this-week" type="button">Voltar ao hoje</button>
+            <button class="btn" id="next-week" type="button">Explorar próxima &rarr;</button>
+          </div>
+          <div class="toolbar-group">
+            <strong id="week-label"></strong>
+            <span class="tag" id="week-state"></span>
+          </div>
+        </div>
+
+        <div class="week-panels">
+          <section class="card week-panel">
+            <header><h2>Semana atual</h2><span class="muted" id="label-current"></span></header>
+            <div id="stats-current" class="stats-row"></div>
+            <div id="grid-current" class="week-grid"></div>
+            <p class="muted" id="notice-current" style="margin-top:12px"></p>
+          </section>
+
+          <section class="card week-panel">
+            <header><h2>Próxima semana</h2><span class="muted" id="label-next"></span></header>
+            <div id="stats-next" class="stats-row"></div>
+            <div id="grid-next" class="week-grid"></div>
+            <p class="muted" id="notice-next" style="margin-top:12px"></p>
+          </section>
+
+          <section class="card week-panel hidden" id="extra-panel">
+            <header><h2>Semana explorada</h2><span class="muted" id="label-extra"></span></header>
+            <div id="stats-extra" class="stats-row"></div>
+            <div id="grid-extra" class="week-grid"></div>
+            <p class="muted" id="notice-extra" style="margin-top:12px"></p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+  <div id="toast-root"></div>
+  <script type="module" src="/static/js/dashboard.js"></script>
+</body>
+</html>

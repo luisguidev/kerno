@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kerno · Cálculo mental</title>
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <link rel="stylesheet" href="/static/css/reset.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <span class="brand">kerno</span>
+    <nav class="main-nav">
+      <a href="index.html">Dashboard</a>
+      <a href="cards.html">Cards</a>
+      <a href="feynman.html">Feynman</a>
+      <a href="math.html">Cálculo</a>
+    </nav>
+    <div class="user-area">
+      <span id="user-label"></span>
+      <button class="btn btn-small" type="button" data-logout>Sair</button>
+    </div>
+  </header>
+  <main>
+    <h1 class="page-title">Cálculo mental</h1>
+    <p class="page-subtitle">Treino de agilidade com quatro alternativas e uma só resposta certa. Cada acerto vale pontos, a velocidade dá bônus e a sequência vira combo. É você contra o relógio — e contra o seu recorde.</p>
+
+    <section class="card" id="config-card">
+      <label>Operações do treino</label>
+      <p class="muted" style="margin:4px 0 10px">Todas vêm marcadas por padrão. Desmarque apenas o que você não quer praticar agora.</p>
+      <div class="op-grid" id="op-grid"></div>
+      <span class="tag" style="display:inline-block;margin-top:12px">Intervalo fixo: 1 a 1000</span>
+
+      <div class="example-strip">
+        <span class="muted">Na prática:</span>
+        <span class="example">48 + 27</span>
+        <span class="example">360 ÷ 12</span>
+        <span class="example">15% de 240</span>
+        <span class="example">3/4 de 80</span>
+        <span class="example">2⁵</span>
+        <span class="example">√81</span>
+      </div>
+
+      <div style="height:22px"></div>
+      <label>Escolha sua missão</label>
+      <div class="mode-grid">
+        <button class="mode-card selected" data-mode="fixed10" aria-pressed="true" type="button">
+          <span class="mode-badge">10</span>
+          <strong>Missão 10 cálculos</strong>
+          <span class="muted">Um sprint curto: responda 10 perguntas e feche com pontuação, acertos e tempo médio.</span>
+          <span class="tag">Ideal para aquecer</span>
+        </button>
+        <button class="mode-card" data-mode="survival" aria-pressed="false" type="button">
+          <span class="mode-badge">∞</span>
+          <strong>Sobrevivência</strong>
+          <span class="muted">Sem rede de proteção: siga acertando até errar. O recorde é o tamanho da sua sequência.</span>
+          <span class="tag">Ideal para testar limites</span>
+        </button>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" id="start" type="button">Começar desafio</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="game-card">
+      <div class="question-header">
+        <span id="q-progress"></span>
+        <span id="q-combo" class="combo-badge">Combo x0</span>
+        <span id="q-timer">0.0s</span>
+      </div>
+      <div class="question-display" id="q-display"></div>
+      <div class="alternatives" id="alternatives"></div>
+      <p class="feedback" id="feedback"></p>
+      <div class="form-actions" style="justify-content:center">
+        <button class="btn btn-primary hidden" id="next" type="button">Próxima pergunta</button>
+      </div>
+      <div class="stats-row" style="margin-top:18px">
+        <div class="stat"><strong id="s-score">0</strong><span>pontos</span></div>
+        <div class="stat"><strong id="s-streak">0</strong><span>sequência</span></div>
+        <div class="stat"><strong id="s-correct">0</strong><span>acertos</span></div>
+      </div>
+    </section>
+
+    <section class="card hidden" id="summary-card">
+      <h2>Resultado</h2>
+      <p class="muted">Cada missão termina com um resultado. Bata seu próprio recorde para subir de faixa.</p>
+      <div id="rank" class="rank">Faixa: calculando...</div>
+      <div class="stats-row" id="summary-stats"></div>
+      <h3>Recordes</h3>
+      <div class="stats-row" id="records"></div>
+      <div class="form-actions">
+        <button class="btn btn-primary" id="play-again" type="button">Jogar novamente</button>
+      </div>
+    </section>
+  </main>
+  <div id="toast-root"></div>
+  <script type="module" src="/static/js/math-engine.js"></script>
+</body>
+</html>

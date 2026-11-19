@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kerno · Entrar</title>
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <link rel="stylesheet" href="/static/css/reset.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="auth-shell">
+    <div class="card auth-card">
+      <p class="brand">kerno</p>
+      <h1 class="page-title">Bem-vindo</h1>
+      <p class="page-subtitle">Organize seus estudos, explique o conteúdo e treine cálculo mental.</p>
+      <div class="auth-tabs">
+        <button type="button" data-mode="login" class="active">Entrar</button>
+        <button type="button" data-mode="register">Criar conta</button>
+      </div>
+      <form id="login-form">
+        <label for="login-username">Usuário</label>
+        <input id="login-username" name="username" autocomplete="username" required>
+        <div style="height:10px"></div>
+        <label for="login-password">Senha</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Entrar</button>
+        </div>
+      </form>
+      <form id="register-form" class="hidden">
+        <label for="register-username">Usuário</label>
+        <input id="register-username" name="username" autocomplete="username" minlength="3" required>
+        <div style="height:10px"></div>
+        <label for="register-email">E-mail (opcional)</label>
+        <input id="register-email" name="email" type="email" autocomplete="email">
+        <div style="height:10px"></div>
+        <label for="register-password">Senha</label>
+        <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="6" required>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Criar conta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div id="toast-root"></div>
+  <script type="module" src="/static/js/auth.js"></script>
+</body>
+</html>

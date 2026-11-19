@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kerno · Regra de Feynman</title>
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <link rel="stylesheet" href="/static/css/reset.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <span class="brand">kerno</span>
+    <nav class="main-nav">
+      <a href="index.html">Dashboard</a>
+      <a href="cards.html">Cards</a>
+      <a href="feynman.html">Feynman</a>
+      <a href="math.html">Cálculo</a>
+    </nav>
+    <div class="user-area">
+      <span id="user-label"></span>
+      <button class="btn btn-small" type="button" data-logout>Sair</button>
+    </div>
+  </header>
+  <main>
+    <h1 class="page-title">Regra de Feynman</h1>
+    <p class="page-subtitle">Aprenda ensinando: escolha um card e explique o tema com palavras simples, como se estivesse ajudando alguém que nunca viu o assunto. Onde você travar ou precisar de jargão, está o ponto que merece voltar ao card. Cada tentativa fica salva como uma nova versão.</p>
+
+    <div class="workspace">
+      <aside class="side-panel">
+        <h2>Cards</h2>
+        <p class="muted">Arraste até a área de explicação ou clique para selecionar.</p>
+        <input id="card-filter" type="search" placeholder="Filtrar cards...">
+        <div id="card-groups"></div>
+      </aside>
+      <div>
+        <section class="card">
+          <div class="drop-zone" id="drop-zone">
+            <span class="muted" id="drop-hint">Solte aqui o card que você vai ensinar</span>
+            <strong id="selected-card-title" class="hidden"></strong>
+            <small id="selected-card-subject" class="muted"></small>
+          </div>
+          <div style="height:14px"></div>
+          <label for="explanation">Sua explicação</label>
+          <p class="muted" style="margin-bottom:8px">Comece pelo que é, depois por como funciona e finalize com um exemplo do seu dia a dia. Se não conseguir explicar sem termos técnicos, simplifique antes de salvar.</p>
+          <textarea id="explanation" placeholder="Explique de forma simples, sem jargões e com exemplos..."></textarea>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="save-note" type="button">Salvar versão</button>
+          </div>
+        </section>
+
+        <section class="card" style="margin-top:18px">
+          <h2>Versões salvas</h2>
+          <div id="versions" class="list"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <div id="toast-root"></div>
+  <script type="module" src="/static/js/feynman.js"></script>
+</body>
+</html>
