@@ -136,7 +136,12 @@ def logout(request: Request, response: Response, db: DBSession = Depends(get_ses
         if session:
             db.delete(session)
             db.commit()
-    response.delete_cookie(COOKIE_NAME, path="/")
+    response.delete_cookie(
+        COOKIE_NAME,
+        path="/",
+        secure=COOKIE_SECURE,
+        samesite="lax",
+    )
     return {"ok": True}
 
 

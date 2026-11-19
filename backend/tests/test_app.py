@@ -7,6 +7,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from app import auth as auth_module
+from app import config as config_module
 from app.database import get_session
 from app.main import app
 from app.models import AIAnalysis, AIJob, Allocation, StudyCard, User
@@ -416,3 +417,35 @@ def test_local_mode_still_runs_provider(client, engine, monkeypatch):
     status = client.get(f"/api/ai/jobs/{job_id}").json()
     assert status["status"] == "done"
     assert status["result"]["score"] == 7
+
+
+def test_database_url_normalization():
+    assert config_module.normalize_database_url(
+        "postgres://user:pass@host:6543/kerno"
+    ) == "postgresql+psycopg://user:pass@host:6543/kerno?sslmode=require"
+    assert config_module.normalize_database_url(
+        "postgresql://user:pass@host:6543/kerno?pgbouncer=true"
+    ) == "postgresql+psycopg://user:pass@host:6543/kerno?pgbouncer=true&sslmode=require"
+    assert config_module.normalize_database_url(
+        "postgresql+psycopg://user:pass@host/kerno?sslmode=disable"
+    ) == "postgresql+psycopg://user:pass@host/kerno?sslmode=disable"
+    assert config_module.normalize_database_url("sqlite:///study.db") == "sqlite:///study.db"
+
+
+def test_database_setup_flag(monkeypatch):
+    monkeypatch.setattr(config_module, "DATABASE_URL", "sqlite:///study.db")
+    monkeypatch.setattr(config_module, "DB_SETUP_ON_STARTUP", "auto")
+    assert config_module.should_setup_database() is True
+
+    monkeypatch.setattr(config_module, "DATABASE_URL", "postgresql+psycopg://host/kerno")
+    assert config_module.should_setup_database() is False
+
+    monkeypatch.setattr(config_module, "DB_SETUP_ON_STARTUP", "true")
+    assert config_module.should_setup_database() is True
+
+    monkeypatch.setattr(config_module, "DB_SETUP_ON_STARTUP", "false")
+    assert config_module.should_setup_database() is False
+
+
+def test_health_endpoint(client):
+    assert client.get("/health").json() == {"status": "ok"}

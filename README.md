@@ -5,7 +5,7 @@ WebAPP de estudo com três funções principais: dashboard semanal de cards, Reg
 ## Executar localmente
 
 ```bash
-python -m pip install -r backend/requirements.txt
+python -m pip install -r requirements.txt
 cd backend
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
@@ -16,7 +16,11 @@ Copie `.env.example` para `.env` e ajuste se precisar. Variáveis principais:
 
 | Variável | Uso |
 | --- | --- |
-| `DATABASE_URL` | URL do banco. Padrão: SQLite em `backend/data/study.db` |
+| `DATABASE_URL` | URL do banco. Padrão: SQLite em `backend/data/study.db`. URLs `postgres://` são convertidas para `postgresql+psycopg://` |
+| `DB_SETUP_ON_STARTUP` | `auto` cria tabelas só com SQLite; `true`/`false` forçam o comportamento. Use `false` na Vercel |
+| `DB_SSLMODE` | `require` por padrão em Postgres; use `disable` em Postgres local sem SSL |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_RECYCLE` | Pool small para serverless (padrões: `1`, `2`, `1800`) |
+| `FRONTEND_DIR` | Caminho do frontend; por padrão a pasta `frontend/` na raiz |
 | `APP_TIMEZONE` | `America/Sao_Paulo` por padrão (fuso usado para definir a semana) |
 | `COOKIE_SECURE` | `true` quando servir por HTTPS |
 | `AI_ENABLED` | Liga/desliga a análise por IA (padrão: `false`) |
@@ -116,13 +120,47 @@ python -m pytest -q
 ruff check .
 ```
 
-## Caminho futuro: Vercel + LM Studio
+## Deploy: Vercel + Supabase
 
-O SQLite local não persiste em serverless. Para publicar na Vercel:
+O SQLite local não persiste em serverless. O projeto já tem `api/index.py` (ASGI nativo da Vercel), `vercel.json`, `requirements.txt` na raiz e normalização de URL Postgres.
 
-1. Trocar `DATABASE_URL` para Postgres gerenciado (Neon/Supabase). O código já usa SQLModel e não depende de recursos específicos do SQLite.
-2. Servir `frontend/` como estático e adicionar um adaptador ASGI fino (`mangum`) apontando para `app.main:app`; as rotas não mudam.
-3. Manter `COOKIE_SECURE=true` e gerar segredos de sessão no provedor.
-4. Configurar `AI_MODE=worker` na Vercel e rodar o worker na PC com LM Studio, conforme a seção anterior. A Vercel nunca inicia conexão com a PC; toda comunicação é feita pelo worker via HTTPS.
-5. Não usar `BackgroundTask` na Vercel: no modo `worker`, o endpoint apenas cria o job e o worker o executa. O banco funciona como fila, com lease para recuperar jobs travados.
-6. A allowlist de usuários e o rate limit continuam no backend, antes do job ser criado. O `AI_WORKER_TOKEN` autoriza apenas claim/resultado de jobs; nunca substitui a sessão do usuário.
+1. No Supabase, crie o projeto e pegue a URL **Transaction pooler** (porta `6543`). Exemplo:
+   ```env
+   DATABASE_URL=postgresql://postgres.<REF>:<SENHA_URLENCODED>@aws-0-<REGIAO>.pooler.supabase.com:6543/postgres?pgbouncer=true
+   ```
+   O código converte `postgres://` para `postgresql+psycopg://` e garante `sslmode=require`. Se a senha tiver `@`, `#`, `?` ou `/`, use a versão URL-encoded.
+
+2. Crie as tabelas **uma vez** antes de publicar. Use a URL de conexão direta do Supabase (porta `5432`) para DDL:
+   ```bash
+   cd backend
+   DATABASE_URL='postgresql://postgres:<SENHA>@<HOST_DIRETO>:5432/postgres' python setup_db.py
+   ```
+   Isso roda `create_all`, ajusta as colunas `ai_jobs` e normaliza as áreas antigas.
+
+3. Na Vercel, configure o Root Directory como a raiz do repositório e as variáveis:
+   ```env
+   DATABASE_URL=<URL transaction pooler com pgbouncer=true>
+   DB_SETUP_ON_STARTUP=false
+   APP_TIMEZONE=America/Sao_Paulo
+   COOKIE_SECURE=true
+   AI_ENABLED=true
+   AI_MODE=worker
+   AI_WORKER_TOKEN=<mesmo token do worker.env>
+   AI_RATE_LIMIT_PER_HOUR=10
+   ```
+   `KERNO_APP_URL`, `LM_STUDIO_BASE_URL` e `AI_MODEL` ficam apenas no `worker.env`, não na Vercel.
+
+4. Faça o deploy (painel ou CLI):
+   ```bash
+   vercel
+   vercel --prod
+   ```
+   Os arquivos em `frontend/` são servidos pelo próprio FastAPI em `/static`; `vercel.json` direciona todas as rotas para `api/index.py` e define `maxDuration=60`.
+
+5. Valide com `GET https://<seu-app>.vercel.app/health`. Depois configure o worker na PC com LM Studio, conforme a seção “Modo worker para rede universitária/restrita”.
+
+6. No modo `worker`, a Vercel nunca chama o LM Studio e não usa `BackgroundTask`: o endpoint só cria o job, e o PC o executa via HTTPS. O banco funciona como fila, com lease para recuperar jobs travados.
+
+7. O banco local `backend/data/study.db` **não** é copiado automaticamente. Se quiser preservar os dados de teste, exporte antes e importe no Postgres. Para produção, comece com um banco limpo e crie os usuários novamente.
+
+8. Mudanças futuras de schema devem virar migrações versionadas. Por ora, `setup_db.py` é o ponto único de criação/ajuste do schema; não deixe `DB_SETUP_ON_STARTUP=true` na Vercel.

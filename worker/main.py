@@ -61,7 +61,7 @@ def main() -> None:
                 response = client.get(
                     f"{APP_URL}/api/ai/worker/claim",
                     headers=auth_headers(),
-                    timeout=15,
+                    timeout=30,
                 )
                 response.raise_for_status()
                 claim = response.json()
@@ -77,7 +77,7 @@ def main() -> None:
                         f"{APP_URL}/api/ai/worker/{job_id}/result",
                         headers=auth_headers(),
                         json=result.model_dump(),
-                        timeout=15,
+                        timeout=30,
                     ).raise_for_status()
                     logging.info("job %s concluído", job_id)
                     continue
@@ -87,7 +87,7 @@ def main() -> None:
                     f"{APP_URL}/api/ai/worker/{job_id}/fail",
                     headers=auth_headers(),
                     json={"error": str(error)[:1000], "requeue": requeue},
-                    timeout=15,
+                    timeout=30,
                 ).raise_for_status()
                 logging.warning(
                     "job %s falhou (%s)", job_id, "requeued" if requeue else "error"

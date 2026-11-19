@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import FRONTEND_DIR
+from .config import FRONTEND_DIR, should_setup_database
 from .database import create_db_and_tables
 from . import auth
 from .routes import areas, cards, feynman, math_game, subjects, weeks
@@ -12,7 +12,8 @@ from .routes import areas, cards, feynman, math_game, subjects, weeks
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    create_db_and_tables()
+    if should_setup_database():
+        create_db_and_tables()
     yield
 
 
@@ -28,6 +29,11 @@ app.include_router(feynman.router)
 app.include_router(math_game.router)
 
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+
+@app.get("/health", include_in_schema=False)
+def health():
+    return {"status": "ok"}
 
 
 @app.get("/", include_in_schema=False)
