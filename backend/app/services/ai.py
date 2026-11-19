@@ -3,7 +3,6 @@ import re
 from typing import Protocol
 
 import httpx
-from pydantic import BaseModel, Field
 
 from ..config import (
     AI_MODE,
@@ -13,13 +12,7 @@ from ..config import (
     AI_TIMEOUT_SECONDS,
     LM_STUDIO_BASE_URL,
 )
-
-
-class AnalysisResult(BaseModel):
-    score: float = Field(ge=0, le=10)
-    strengths: str
-    improvements: str
-    recommendations: str
+from ..schemas import AnalysisResult
 
 
 class AIProvider(Protocol):

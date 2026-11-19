@@ -1,0 +1,15 @@
+[Unit]
+Description=Kerno local LLM worker
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Pessoal/ENEM/kerno
+Environment=PYTHONPATH=%h/Pessoal/ENEM/kerno/backend
+EnvironmentFile=%h/.config/kerno/worker.env
+ExecStart=%h/.venvs/kerno/bin/python -m worker.main
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -42,7 +42,9 @@ async function loadNotes() {
 async function pollJob(jobId, button) {
   button.disabled = true;
   button.textContent = "Analisando...";
-  for (let attempt = 0; attempt < 80; attempt++) {
+  const startedAt = Date.now();
+  let waitingNotified = false;
+  while (true) {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     try {
       const job = await api(`/api/ai/jobs/${jobId}`);
@@ -52,18 +54,29 @@ async function pollJob(jobId, button) {
         return;
       }
       if (job.status === "error") {
+        button.disabled = false;
+        button.textContent = "Analisar com IA";
         toast(job.error || "Falha na análise", "error");
         await loadNotes();
         return;
       }
+      if (job.status === "pending") {
+        button.textContent = "Aguardando PC local...";
+        if (!waitingNotified && Date.now() - startedAt > 10000) {
+          toast("Aguardando o PC local com LM Studio...", "");
+          waitingNotified = true;
+        }
+      } else {
+        button.textContent = "Analisando...";
+      }
     } catch (error) {
+      button.disabled = false;
+      button.textContent = "Analisar com IA";
       toast(error.message, "error");
       await loadNotes();
       return;
     }
   }
-  toast("A análise demorou mais que o esperado", "error");
-  await loadNotes();
 }
 
 document.getElementById("versions").addEventListener("click", async (event) => {

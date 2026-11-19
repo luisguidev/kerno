@@ -4,13 +4,16 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 
+from app import auth as auth_module
 from app.database import get_session
 from app.main import app
-from app.models import Allocation
+from app.models import AIAnalysis, AIJob, Allocation, StudyCard, User
+from app.routes import feynman as feynman_module
+from app.schemas import AnalysisResult
 from app.services.math_generator import OPERATIONS, generate_question, generate_questions
-from app.timeutil import current_week_start
+from app.timeutil import current_week_start, utcnow
 
 
 @pytest.fixture
@@ -286,3 +289,130 @@ def test_fraction_questions_keep_exact_value():
         if not float(question.correct).is_integer():
             saw_decimal = True
     assert saw_decimal
+
+
+def enable_ai_for(engine, username):
+    with Session(engine) as db:
+        user = db.exec(select(User).where(User.username == username)).first()
+        user.ai_allowed = True
+        db.add(user)
+        db.commit()
+
+
+def prepare_worker_test(client, engine, monkeypatch, username):
+    monkeypatch.setattr(auth_module, "AI_ENABLED", True)
+    monkeypatch.setattr(feynman_module, "AI_MODE", "worker")
+    monkeypatch.setattr(feynman_module, "AI_WORKER_TOKEN", "worker-token")
+    register(client, username)
+    enable_ai_for(engine, username)
+    card = create_card(client)
+    note = client.post(
+        f"/api/cards/{card['id']}/notes", json={"content": "Explicação simples"}
+    ).json()
+    return card, note
+
+
+def test_worker_claim_result_and_mastery(client, engine, monkeypatch):
+    card, note = prepare_worker_test(client, engine, monkeypatch, "aluno_worker")
+    monkeypatch.setattr(feynman_module, "AI_AUTO_MASTERY", True)
+    monkeypatch.setattr(feynman_module, "AI_MASTERY_THRESHOLD", 8)
+    headers = {"Authorization": "Bearer worker-token"}
+
+    analyzed = client.post(f"/api/ai/analyze/{note['id']}")
+    assert analyzed.status_code == 202, analyzed.text
+    job_id = analyzed.json()["id"]
+    assert analyzed.json()["status"] == "pending"
+
+    assert client.get("/api/ai/worker/claim").status_code == 401
+    card_detail = next(
+        item for item in client.get("/api/cards").json() if item["id"] == card["id"]
+    )
+    claim = client.get("/api/ai/worker/claim", headers=headers).json()
+    assert claim["job_id"] == job_id
+    assert claim["title"] == card["title"]
+    assert claim["subject"] == card_detail["subject"]["name"]
+    assert claim["content"] == "Explicação simples"
+    assert client.get("/api/ai/worker/claim", headers=headers).json()["job_id"] is None
+
+    with Session(engine) as db:
+        job = db.get(AIJob, job_id)
+        assert job.attempts == 1
+        job.lease_until = utcnow() - timedelta(minutes=1)
+        db.add(job)
+        db.commit()
+
+    reclaimed = client.get("/api/ai/worker/claim", headers=headers).json()
+    assert reclaimed["job_id"] == job_id
+    with Session(engine) as db:
+        assert db.get(AIJob, job_id).attempts == 2
+
+    result = {
+        "score": 9,
+        "strengths": "Clareza",
+        "improvements": "Exemplo",
+        "recommendations": "Praticar",
+    }
+    submitted = client.post(f"/api/ai/worker/{job_id}/result", headers=headers, json=result)
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["status"] == "done"
+
+    status = client.get(f"/api/ai/jobs/{job_id}").json()
+    assert status["status"] == "done"
+    assert status["result"]["score"] == 9
+    with Session(engine) as db:
+        analysis = db.exec(
+            select(AIAnalysis).where(AIAnalysis.note_id == note["id"])
+        ).first()
+        assert analysis.score == 9
+        assert db.get(StudyCard, card["id"]).status == "mastered"
+
+
+def test_worker_fail_requeues_or_marks_error(client, engine, monkeypatch):
+    _, note = prepare_worker_test(client, engine, monkeypatch, "aluno_worker_fail")
+    headers = {"Authorization": "Bearer worker-token"}
+    job_id = client.post(f"/api/ai/analyze/{note['id']}").json()["id"]
+
+    assert client.get("/api/ai/worker/claim", headers=headers).json()["job_id"] == job_id
+    requeued = client.post(
+        f"/api/ai/worker/{job_id}/fail",
+        headers=headers,
+        json={"error": "LM Studio fora do ar", "requeue": True},
+    )
+    assert requeued.json()["status"] == "pending"
+    assert client.get("/api/ai/worker/claim", headers=headers).json()["job_id"] == job_id
+
+    failed = client.post(
+        f"/api/ai/worker/{job_id}/fail",
+        headers=headers,
+        json={"error": "JSON inválido", "requeue": False},
+    )
+    assert failed.json()["status"] == "error"
+    assert client.get(f"/api/ai/jobs/{job_id}").json()["error"] == "JSON inválido"
+    assert client.get("/api/ai/worker/claim", headers=headers).json()["job_id"] is None
+
+
+def test_local_mode_still_runs_provider(client, engine, monkeypatch):
+    monkeypatch.setattr(auth_module, "AI_ENABLED", True)
+    monkeypatch.setattr(feynman_module, "AI_MODE", "local")
+    monkeypatch.setattr(feynman_module, "engine", engine)
+    register(client, "aluno_local")
+    enable_ai_for(engine, "aluno_local")
+    card = create_card(client)
+    note = client.post(
+        f"/api/cards/{card['id']}/notes", json={"content": "Explicação local"}
+    ).json()
+
+    class FakeProvider:
+        def analyze(self, title, subject, content):
+            return AnalysisResult(
+                score=7,
+                strengths="Bom",
+                improvements="Melhorar",
+                recommendations="Rever",
+            )
+
+    monkeypatch.setattr(feynman_module, "get_provider", lambda: FakeProvider())
+    job_id = client.post(f"/api/ai/analyze/{note['id']}").json()["id"]
+    status = client.get(f"/api/ai/jobs/{job_id}").json()
+    assert status["status"] == "done"
+    assert status["result"]["score"] == 7

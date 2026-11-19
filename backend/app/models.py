@@ -124,6 +124,8 @@ class AIJob(SQLModel, table=True):
     user_id: int = Field(foreign_key="users.id", index=True)
     note_id: int = Field(foreign_key="feynman_notes.id", index=True)
     status: str = Field(default="pending", index=True)
+    lease_until: Optional[datetime] = None
+    attempts: int = Field(default=0)
     result_json: Optional[str] = None
     error: Optional[str] = None
     created_at: datetime = Field(default_factory=utcnow)
