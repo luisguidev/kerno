@@ -32,13 +32,13 @@ const dayOptions = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado",
 
 const weekNotices = {
   current:
-    "Esta é a única semana que você pode alterar. Clique em um card para editar o conteúdo, marcar o estudo como feito ou abrir a Regra de Feynman. Se o plano mudar, arraste o card para outro dia ou devolva-o à fila.",
+    "Esta é a única semana que você pode alterar. Clique em um agendamento para editar o conteúdo, marcar o estudo como feito ou abrir a Regra de Feynman. O card continua na fila mesmo depois de agendado: arraste-o quantas vezes quiser, desde que seja para dias diferentes.",
   next:
-    "Você está olhando a próxima semana. Ela ainda não pode ser editada: use o botão “Hoje” para voltar ao presente e ajustar o plano. As revisões de três semanas atrás já aparecem aqui no mesmo dia da alocação original.",
+    "Você está olhando a próxima semana. Ela ainda não pode ser editada: use o botão “Hoje” para voltar ao presente e ajustar o plano. As revisões de três semanas atrás já aparecem aqui, agrupadas por card.",
   past:
-    "Esta semana está congelada: o que foi estudado não muda mais. Ela serve como histórico e você ainda pode clicar em um card para consultar as explicações salvas na Regra de Feynman.",
+    "Esta semana está congelada: o que foi estudado não muda mais. Ela serve como histórico e você ainda pode clicar em um agendamento para consultar as explicações salvas na Regra de Feynman.",
   future:
-    "Semana futura: por enquanto só aparecem lembretes de revisão, gerados automaticamente três semanas depois do estudo. O planejamento completo fica disponível quando a semana chegar.",
+    "Semana futura: por enquanto só aparecem lembretes de revisão, gerados três semanas depois dos estudos. Vários estudos do mesmo card viram uma única revisão, com a quantidade de sessões que a originaram.",
 };
 
 const stateLabels = {
@@ -46,6 +46,12 @@ const stateLabels = {
   next: "Próxima · leitura",
   past: "Histórico · leitura",
   future: "Futura · revisões",
+};
+
+const cardStatusLabels = {
+  backlog: "Na fila",
+  studying: "Em andamento",
+  mastered: "Dominado",
 };
 
 function isPlanning() {
@@ -62,7 +68,10 @@ function setFocus(week) {
 function itemHtml(item) {
   const subject = item.subject || {};
   const tags = [];
-  if (item.is_review) tags.push('<span class="tag review">Revisão</span>');
+  if (item.is_review) {
+    const label = item.review_count > 1 ? `Revisão · ${item.review_count} estudos` : "Revisão";
+    tags.push(`<span class="tag review">${label}</span>`);
+  }
   if (item.completed) tags.push('<span class="tag mastered">Concluído</span>');
   else if (item.status === "mastered") tags.push('<span class="tag mastered">Dominado</span>');
   else if (item.status === "studying") tags.push('<span class="tag studying">Em andamento</span>');
@@ -88,7 +97,7 @@ async function allocateCard(cardId, day) {
       body: { card_id: cardId, week_start: state.focusWeek, assigned_day: day },
     });
     state.selectedBacklogId = null;
-    toast("Card alocado. O plano da semana foi atualizado.", "success");
+    toast("Estudo agendado. O card continua disponível na fila.", "success");
     load();
   } catch (error) {
     toast(error.message, "error");
@@ -149,7 +158,7 @@ function renderFocus() {
   const reviews = data.days.reduce((sum, day) => sum + day.items.filter((item) => item.is_review).length, 0);
   const done = data.days.reduce((sum, day) => sum + day.items.filter((item) => item.completed).length, 0);
   document.getElementById("stats-focus").innerHTML = `
-    <div class="stat"><strong>${data.stats.total}</strong><span>cards na semana</span></div>
+    <div class="stat"><strong>${data.stats.total}</strong><span>itens na semana</span></div>
     <div class="stat"><strong>${reviews}</strong><span>revisões</span></div>
     <div class="stat"><strong>${done}</strong><span>concluídos</span></div>`;
 
@@ -193,7 +202,8 @@ function renderFocus() {
 }
 
 function backlogCards() {
-  return state.cards.filter((card) => !card.allocatedThisWeek);
+  // A fila é o estoque de cards: agendar nunca remove um card dela.
+  return state.cards;
 }
 
 function renderBacklogFilters(cards) {
@@ -228,7 +238,7 @@ function renderBacklog(cards) {
   const planning = isPlanning();
   notice.className = planning ? "muted" : "callout callout--warn";
   notice.innerHTML = planning
-    ? "Selecione um card e clique em um dia da grade, ou arraste-o até lá."
+    ? "Selecione um card e clique em um dia da grade, ou arraste-o até lá. O mesmo card pode ir a vários dias."
     : "O planejamento só acontece na semana atual. Use o botão “Hoje” no cabeçalho para liberar a edição.";
 
   renderBacklogFilters(cards);
@@ -245,7 +255,7 @@ function renderBacklog(cards) {
   if (!visible.length) {
     root.innerHTML = cards.length
       ? '<p class="empty-hint">Nenhum card corresponde à busca ou ao filtro atual.</p>'
-      : '<p class="empty-hint">Tudo já está na semana. Solte um card aqui para devolvê-lo à fila.</p>';
+      : '<p class="empty-hint">A fila está vazia. Crie cards na página Cards para começar a planejar.</p>';
     return;
   }
 
@@ -272,6 +282,7 @@ function renderBacklog(cards) {
             <div>
               <strong>${escapeHtml(card.title)}</strong>
               <small>${escapeHtml(card.subject?.name || "")}</small>
+              ${card.weekCount ? `<small class="schedule-count">${card.weekCount} agendamento${card.weekCount > 1 ? "s" : ""} nesta semana</small>` : ""}
             </div>
           </div>`
           )
@@ -337,12 +348,13 @@ async function openItem(id, kind) {
       <textarea id="m-description" style="min-height:90px" ${editable ? "" : "disabled"}>${escapeHtml(item.description || "")}</textarea>
     </div>
     <div class="field">
-      <label for="m-status">Status</label>
-      <select id="m-status" ${editable ? "" : "disabled"}>
-        <option value="backlog" ${item.status === "backlog" ? "selected" : ""}>Na fila</option>
-        <option value="studying" ${item.status === "studying" ? "selected" : ""}>Em andamento</option>
-        <option value="mastered" ${item.status === "mastered" ? "selected" : ""}>Dominado</option>
-      </select>
+      <label>Status do card</label>
+      <div>
+        <span class="tag ${item.status === "mastered" ? "mastered" : item.status === "studying" ? "studying" : "muted"}">
+          ${cardStatusLabels[item.status] || item.status}
+        </span>
+      </div>
+      <small class="muted">Calculado pelos estudos e revisões: não é escolhido manualmente.</small>
     </div>
     <div class="form-actions">
       ${editable ? '<button class="btn btn-primary" id="m-save" type="button">Salvar</button>' : ""}
@@ -361,6 +373,7 @@ async function openItem(id, kind) {
       </div>` : ""}
     ${isReview ? `
       <div class="modal-divider"></div>
+      ${item.review_count > 1 ? `<p class="muted">Esta revisão reúne ${item.review_count} estudos do mesmo card. Concluí-la marca todos como revisados.</p>` : ""}
       <div class="form-actions">
         <button class="btn ${item.completed ? "" : "btn-success"}" id="m-review" type="button">
           ${item.completed ? "Desfazer revisão" : "Marcar revisão como feita"}
@@ -394,7 +407,6 @@ async function openItem(id, kind) {
             title: root.querySelector("#m-title").value,
             subject_id: Number(root.querySelector("#m-subject").value),
             description: root.querySelector("#m-description").value,
-            status: root.querySelector("#m-status").value,
           },
         }),
         "Card atualizado"
@@ -411,7 +423,7 @@ async function openItem(id, kind) {
     root.querySelector("#m-delete")?.addEventListener("click", () =>
       run(
         () => api(`/api/allocations/${item.allocation_id}`, { method: "DELETE" }),
-        "Card devolvido à fila"
+        "Agendamento removido. O card continua na fila."
       )
     );
 
@@ -452,12 +464,13 @@ async function load() {
 
     state.focus = focus;
     state.cards = cards;
-    const used = new Set(
-      focus.days
-        .flatMap((day) => day.items.filter((item) => !item.is_review).map((item) => item.card_id))
-    );
+    const counts = new Map();
+    focus.days
+      .flatMap((day) => day.items)
+      .filter((item) => !item.is_review)
+      .forEach((item) => counts.set(item.card_id, (counts.get(item.card_id) || 0) + 1));
     state.cards.forEach((card) => {
-      card.allocatedThisWeek = used.has(card.id);
+      card.weekCount = counts.get(card.id) || 0;
     });
     render();
   } catch (error) {
@@ -497,7 +510,7 @@ backlogPanel.addEventListener("drop", async (event) => {
   if (payload.kind !== "allocation" || !isPlanning()) return;
   try {
     await api(`/api/allocations/${payload.id}`, { method: "DELETE" });
-    toast("Card devolvido à fila", "success");
+    toast("Agendamento removido. O card continua na fila.", "success");
     load();
   } catch (error) {
     toast(error.message, "error");

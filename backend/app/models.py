@@ -70,7 +70,8 @@ class StudyCard(SQLModel, table=True):
 
 class Allocation(SQLModel, table=True):
     __tablename__ = "allocations"
-    __table_args__ = (UniqueConstraint("card_id", "week_start"),)
+    # O mesmo card pode voltar em vários dias da semana, mas não duas vezes no mesmo dia.
+    __table_args__ = (UniqueConstraint("card_id", "week_start", "assigned_day"),)
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)

@@ -59,8 +59,6 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "60"))
 AI_RATE_LIMIT_PER_HOUR = int(os.getenv("AI_RATE_LIMIT_PER_HOUR", "10"))
-AI_AUTO_MASTERY = os.getenv("AI_AUTO_MASTERY", "false").lower() in {"1", "true", "yes"}
-AI_MASTERY_THRESHOLD = float(os.getenv("AI_MASTERY_THRESHOLD", "8"))
 
 if VERCEL and not os.getenv("DATABASE_URL"):
     raise RuntimeError("DATABASE_URL é obrigatório na Vercel")

@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from sqlalchemy import inspect
+from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from .config import (
@@ -35,8 +37,86 @@ else:
     )
 
 
+def migrate_allocations(target_engine: Engine) -> None:
+    """Troca a unicidade (card, semana) por (card, semana, dia) em bancos antigos.
+
+    ``create_all`` não altera tabelas existentes, então a migração precisa ser
+    explícita e idempotente. Duplicatas no mesmo dia são descartadas antes de
+    criar a nova restrição.
+    """
+    inspector = inspect(target_engine)
+    if "allocations" not in inspector.get_table_names():
+        return
+
+    old_key = frozenset({"card_id", "week_start"})
+    new_key = frozenset({"card_id", "week_start", "assigned_day"})
+    existing = {
+        frozenset(constraint["column_names"])
+        for constraint in inspector.get_unique_constraints("allocations")
+    }
+    if old_key not in existing or new_key in existing:
+        return
+
+    with target_engine.begin() as connection:
+        if is_sqlite:
+            connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+            connection.exec_driver_sql(
+                """CREATE TABLE allocations_migration (
+                     id INTEGER NOT NULL PRIMARY KEY,
+                     user_id INTEGER NOT NULL,
+                     card_id INTEGER NOT NULL,
+                     week_start DATE NOT NULL,
+                     assigned_day INTEGER NOT NULL,
+                     position_order INTEGER NOT NULL DEFAULT 0,
+                     studied_at DATETIME,
+                     created_at DATETIME NOT NULL,
+                     UNIQUE (card_id, week_start, assigned_day)
+                   )"""
+            )
+            connection.exec_driver_sql(
+                """INSERT INTO allocations_migration
+                     (id, user_id, card_id, week_start, assigned_day,
+                      position_order, studied_at, created_at)
+                   SELECT id, user_id, card_id, week_start, assigned_day,
+                          position_order, studied_at, created_at
+                   FROM allocations
+                   WHERE id IN (
+                     SELECT MIN(id) FROM allocations
+                     GROUP BY card_id, week_start, assigned_day
+                   )"""
+            )
+            connection.exec_driver_sql("DROP TABLE allocations")
+            connection.exec_driver_sql(
+                "ALTER TABLE allocations_migration RENAME TO allocations"
+            )
+            for column in ("user_id", "card_id", "week_start"):
+                connection.exec_driver_sql(
+                    f"CREATE INDEX ix_allocations_{column} ON allocations ({column})"
+                )
+            connection.exec_driver_sql("PRAGMA foreign_keys = ON")
+        else:
+            for constraint in inspect(connection).get_unique_constraints("allocations"):
+                if frozenset(constraint["column_names"]) == old_key and constraint["name"]:
+                    name = constraint["name"].replace('"', '""')
+                    connection.exec_driver_sql(
+                        f'ALTER TABLE allocations DROP CONSTRAINT "{name}"'
+                    )
+            connection.exec_driver_sql(
+                """DELETE FROM allocations a USING allocations b
+                   WHERE a.id > b.id
+                     AND a.card_id = b.card_id
+                     AND a.week_start = b.week_start
+                     AND a.assigned_day = b.assigned_day"""
+            )
+            connection.exec_driver_sql(
+                "ALTER TABLE allocations ADD CONSTRAINT uq_allocations_card_week_day "
+                "UNIQUE (card_id, week_start, assigned_day)"
+            )
+
+
 def create_db_and_tables() -> None:
     SQLModel.metadata.create_all(engine)
+    migrate_allocations(engine)
     with Session(engine) as session:
         pairs = session.exec(select(Subject.user_id, Subject.area)).all()
         for user_id, area in pairs:

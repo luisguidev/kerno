@@ -421,6 +421,7 @@ document.getElementById("card-list").addEventListener("click", (event) => {
      </select></div>
      <div class="field"><label>Status atual</label>
        <div><span class="tag ${card.status === "mastered" ? "mastered" : card.status === "studying" ? "studying" : ""}">${escapeHtml(statusLabels[card.status] || card.status)}</span></div>
+       <small class="muted">Calculado automaticamente: um card só vira dominado quando todas as suas revisões são concluídas.</small>
      </div>
      <div class="form-actions"><button class="btn btn-primary" id="save" type="button">Salvar</button></div>`,
     (root, close) => {

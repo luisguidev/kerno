@@ -330,6 +330,11 @@
   font-size: 0.73rem;
 }
 
+.palette-card small.schedule-count {
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .stats-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));

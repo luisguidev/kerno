@@ -6,12 +6,7 @@ from sqlmodel import Session as DBSession
 from sqlmodel import select
 
 from ..auth import current_user, require_ai_user
-from ..config import (
-    AI_AUTO_MASTERY,
-    AI_MASTERY_THRESHOLD,
-    AI_RATE_LIMIT_PER_HOUR,
-    GEMINI_MODEL,
-)
+from ..config import AI_RATE_LIMIT_PER_HOUR, GEMINI_MODEL
 from ..database import get_session
 from ..models import AIAnalysis, FeynmanNote, StudyCard, Subject, User
 from ..routes.cards import owned_card
@@ -125,8 +120,5 @@ def analyze_note(
             model=GEMINI_MODEL,
         )
     )
-    if AI_AUTO_MASTERY and result.score >= AI_MASTERY_THRESHOLD:
-        card.status = "mastered"
-        db.add(card)
     db.commit()
     return result

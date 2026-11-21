@@ -6,6 +6,7 @@ from ..auth import current_user
 from ..database import get_session
 from ..models import Allocation, ReviewCompletion, StudyCard, Subject, User
 from ..schemas import AllocationCreate, AllocationMove
+from ..services.mastery import refresh_card_status
 from ..timeutil import (
     DAY_LABELS,
     add_weeks,
@@ -26,6 +27,19 @@ def owned_allocation(db: DBSession, user_id: int, allocation_id: int) -> Allocat
     return allocation
 
 
+def review_sources(db: DBSession, source: Allocation) -> list[Allocation]:
+    """Todos os estudos do mesmo card que geram revisão na mesma semana."""
+    return list(
+        db.exec(
+            select(Allocation).where(
+                Allocation.user_id == source.user_id,
+                Allocation.card_id == source.card_id,
+                Allocation.week_start == source.week_start,
+            )
+        ).all()
+    )
+
+
 def allocate_card(
     db: DBSession, user: User, card_id: int, week: object, assigned_day: int
 ) -> Allocation:
@@ -38,11 +52,13 @@ def allocate_card(
         )
     existing = db.exec(
         select(Allocation).where(
-            Allocation.card_id == card_id, Allocation.week_start == week
+            Allocation.card_id == card_id,
+            Allocation.week_start == week,
+            Allocation.assigned_day == assigned_day,
         )
     ).first()
     if existing:
-        raise HTTPException(status_code=409, detail="Este card já está nesta semana")
+        raise HTTPException(status_code=409, detail="Este card já está neste dia")
 
     last = db.exec(
         select(Allocation).where(
@@ -59,6 +75,8 @@ def allocate_card(
         position_order=(last.position_order + 1) if last else 0,
     )
     db.add(allocation)
+    db.flush()
+    refresh_card_status(db, user.id, card_id)
     db.commit()
     db.refresh(allocation)
     return allocation
@@ -110,26 +128,34 @@ def _day_items(
             Allocation.week_start == add_weeks(week, -3),
         )
     ).all()
+    by_card: dict[int, list[Allocation]] = {}
     for allocation in source_allocations:
-        card = cards.get(allocation.card_id)
+        by_card.setdefault(allocation.card_id, []).append(allocation)
+
+    # Vários estudos do mesmo card na mesma semana geram uma única revisão.
+    for card_id, sources in by_card.items():
+        card = cards.get(card_id)
         if not card:
             continue
-        key = (allocation.id, week)
-        days[allocation.assigned_day]["items"].append(
+        sources.sort(key=lambda item: (item.assigned_day, item.position_order, item.id))
+        primary = sources[0]
+        days[primary.assigned_day]["items"].append(
             {
-                "id": f"review-{allocation.id}",
+                "id": f"review-{card_id}",
                 "kind": "review",
-                "source_allocation_id": allocation.id,
+                "source_allocation_id": primary.id,
+                "source_allocation_ids": [item.id for item in sources],
                 "card_id": card.id,
                 "title": card.title,
                 "description": card.description,
                 "status": card.status,
                 "difficulty": card.difficulty,
                 "subject": subjects.get(card.subject_id),
-                "position_order": allocation.position_order,
+                "position_order": primary.position_order,
                 "studied_at": None,
                 "is_review": True,
-                "completed": key in completed,
+                "review_count": len(sources),
+                "completed": all((item.id, week) in completed for item in sources),
                 "review_week": week.isoformat(),
             }
         )
@@ -211,6 +237,18 @@ def move_allocation(
     if week_state(allocation.week_start) != "current":
         raise HTTPException(status_code=400, detail="Só é possível mover cards da semana atual")
 
+    if payload.assigned_day != allocation.assigned_day:
+        duplicate = db.exec(
+            select(Allocation).where(
+                Allocation.card_id == allocation.card_id,
+                Allocation.week_start == allocation.week_start,
+                Allocation.assigned_day == payload.assigned_day,
+                Allocation.id != allocation.id,
+            )
+        ).first()
+        if duplicate:
+            raise HTTPException(status_code=409, detail="Este card já está neste dia")
+
     def items_for(day: int) -> list[Allocation]:
         return list(
             db.exec(
@@ -248,7 +286,10 @@ def delete_allocation(
         raise HTTPException(status_code=400, detail="Só é possível excluir cards da semana atual")
     week = allocation.week_start
     day = allocation.assigned_day
+    card_id = allocation.card_id
     db.delete(allocation)
+    db.flush()
+    refresh_card_status(db, user.id, card_id)
     remaining = db.exec(
         select(Allocation)
         .where(
@@ -274,11 +315,8 @@ def toggle_studied(
         raise HTTPException(status_code=400, detail="Só é possível alterar cards da semana atual")
     allocation.studied_at = None if allocation.studied_at else utcnow()
     db.add(allocation)
-    if allocation.studied_at:
-        card = db.get(StudyCard, allocation.card_id)
-        if card and card.user_id == user.id and card.status == "backlog":
-            card.status = "studying"
-            db.add(card)
+    db.flush()
+    refresh_card_status(db, user.id, allocation.card_id)
     db.commit()
     return {"studied": allocation.studied_at is not None}
 
@@ -291,25 +329,30 @@ def complete_review(
 ):
     source = owned_allocation(db, user.id, source_id)
     review_week = add_weeks(source.week_start, 3)
-    existing = db.exec(
-        select(ReviewCompletion).where(
-            ReviewCompletion.source_allocation_id == source_id,
-            ReviewCompletion.review_week == review_week,
-        )
-    ).first()
-    if not existing:
-        db.add(
-            ReviewCompletion(
-                user_id=user.id,
-                source_allocation_id=source_id,
-                review_week=review_week,
+    sources = review_sources(db, source)
+    source_ids = [item.id for item in sources]
+    existing = {
+        item.source_allocation_id
+        for item in db.exec(
+            select(ReviewCompletion).where(
+                ReviewCompletion.user_id == user.id,
+                ReviewCompletion.review_week == review_week,
+                ReviewCompletion.source_allocation_id.in_(source_ids),
             )
-        )
-        card = db.get(StudyCard, source.card_id)
-        if card and card.user_id == user.id:
-            card.status = "mastered"
-            db.add(card)
-        db.commit()
+        ).all()
+    }
+    for item in sources:
+        if item.id not in existing:
+            db.add(
+                ReviewCompletion(
+                    user_id=user.id,
+                    source_allocation_id=item.id,
+                    review_week=review_week,
+                )
+            )
+    db.flush()
+    refresh_card_status(db, user.id, source.card_id)
+    db.commit()
     return {"ok": True, "review_week": review_week.isoformat()}
 
 
@@ -321,17 +364,17 @@ def undo_review(
 ):
     source = owned_allocation(db, user.id, source_id)
     review_week = add_weeks(source.week_start, 3)
-    existing = db.exec(
+    source_ids = [item.id for item in review_sources(db, source)]
+    completions = db.exec(
         select(ReviewCompletion).where(
-            ReviewCompletion.source_allocation_id == source_id,
+            ReviewCompletion.user_id == user.id,
             ReviewCompletion.review_week == review_week,
+            ReviewCompletion.source_allocation_id.in_(source_ids),
         )
-    ).first()
-    if existing:
-        db.delete(existing)
-        card = db.get(StudyCard, source.card_id)
-        if card and card.user_id == user.id and card.status == "mastered":
-            card.status = "studying"
-            db.add(card)
-        db.commit()
+    ).all()
+    for completion in completions:
+        db.delete(completion)
+    db.flush()
+    refresh_card_status(db, user.id, source.card_id)
+    db.commit()
     return {"ok": True}

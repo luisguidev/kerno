@@ -4,14 +4,15 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import func, inspect
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from app import auth as auth_module
 from app import config as config_module
-from app.database import get_session
+from app.database import get_session, migrate_allocations
 from app.main import app
-from app.models import AIAnalysis, Allocation, StudyCard, User
+from app.models import AIAnalysis, Allocation, ReviewCompletion, StudyCard, User
 from app.routes import feynman as feynman_module
 from app.schemas import AnalysisResult
 from app.services.math_generator import OPERATIONS, generate_question, generate_questions
@@ -63,6 +64,13 @@ def create_card(client, subject_id=None, title="Cinemática"):
     )
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def allocate(client, card_id, week, day):
+    return client.post(
+        "/api/allocations",
+        json={"card_id": card_id, "week_start": week.isoformat(), "assigned_day": day},
+    )
 
 
 def test_registration_login_and_isolation(client):
@@ -147,10 +155,11 @@ def test_weeks_rules_and_three_week_review(client, engine):
     assert future_allocation.status_code == 400
 
     past_week = week - timedelta(weeks=1)
+    past_card = create_card(client, title="Card antigo")
     with Session(engine) as session:
         past = Allocation(
             user_id=user["id"],
-            card_id=card["id"],
+            card_id=past_card["id"],
             week_start=past_week,
             assigned_day=1,
             position_order=0,
@@ -169,7 +178,160 @@ def test_weeks_rules_and_three_week_review(client, engine):
     assert completed.status_code == 200
     reviews = client.get(f"/api/weeks/{review_week.isoformat()}").json()
     assert reviews["days"][0]["items"][0]["completed"] is True
+    statuses = {item["id"]: item["status"] for item in client.get("/api/cards").json()}
+    assert statuses[card["id"]] == "mastered"
+
+
+def test_card_can_be_scheduled_on_several_days(client):
+    register(client, "aluno_varios_dias")
+    week = current_week_start()
+    card = create_card(client)
+
+    for day in (0, 2, 4):
+        assert allocate(client, card["id"], week, day).status_code == 201
+    assert allocate(client, card["id"], week, 2).status_code == 409
+
+    cards = client.get("/api/cards").json()
+    assert len(cards) == 1
+    assert cards[0]["allocation_count"] == 3
+
+    current = client.get(f"/api/weeks/{week.isoformat()}").json()
+    study = [
+        [item for item in day["items"] if not item["is_review"]]
+        for day in current["days"]
+    ]
+    assert [len(items) for items in study] == [1, 0, 1, 0, 1, 0, 0]
+
+    blocked = client.patch(
+        f"/api/allocations/{study[0][0]['allocation_id']}", json={"assigned_day": 2}
+    )
+    assert blocked.status_code == 409
+    still_one = client.get(f"/api/weeks/{week.isoformat()}").json()
+    assert len([item for item in still_one["days"][2]["items"] if not item["is_review"]]) == 1
+
+
+def test_grouped_reviews_and_derived_mastery(client, engine):
+    register(client, "aluno_revisoes")
+    week = current_week_start()
+    card = create_card(client)
+    for day in (0, 2):
+        assert allocate(client, card["id"], week, day).status_code == 201
+
+    current = client.get(f"/api/weeks/{week.isoformat()}").json()
+    for day in (0, 2):
+        allocation_id = current["days"][day]["items"][0]["allocation_id"]
+        assert client.post(f"/api/allocations/{allocation_id}/studied").json()["studied"] is True
+    assert client.get("/api/cards").json()[0]["status"] == "studying"
+
+    review_week = week + timedelta(weeks=3)
+    reviews = client.get(f"/api/weeks/{review_week.isoformat()}").json()
+    review_items = [
+        item for day in reviews["days"] for item in day["items"] if item["is_review"]
+    ]
+    assert len(review_items) == 1
+    review = review_items[0]
+    assert review["review_count"] == 2
+    assert len(review["source_allocation_ids"]) == 2
+    assert review["completed"] is False
+
+    assert (
+        client.post(f"/api/reviews/{review['source_allocation_id']}/complete").status_code
+        == 200
+    )
     assert client.get("/api/cards").json()[0]["status"] == "mastered"
+    with Session(engine) as db:
+        assert db.exec(select(func.count()).select_from(ReviewCompletion)).one() == 2
+
+    # Um novo estudo reabre o domínio até que sua revisão também seja concluída.
+    assert allocate(client, card["id"], week, 4).status_code == 201
+    assert client.get("/api/cards").json()[0]["status"] == "studying"
+    new_current = client.get(f"/api/weeks/{week.isoformat()}").json()
+    new_allocation = new_current["days"][4]["items"][0]["allocation_id"]
+    client.post(f"/api/allocations/{new_allocation}/studied")
+
+    updated = client.get(f"/api/weeks/{review_week.isoformat()}").json()
+    grouped = [
+        item for day in updated["days"] for item in day["items"] if item["is_review"]
+    ][0]
+    assert grouped["review_count"] == 3
+    assert grouped["completed"] is False
+    client.post(f"/api/reviews/{grouped['source_allocation_id']}/complete")
+    assert client.get("/api/cards").json()[0]["status"] == "mastered"
+
+    client.delete(f"/api/reviews/{grouped['source_allocation_id']}/complete")
+    assert client.get("/api/cards").json()[0]["status"] == "studying"
+    with Session(engine) as db:
+        assert db.exec(select(func.count()).select_from(ReviewCompletion)).one() == 0
+
+
+def test_card_status_is_not_user_editable(client):
+    register(client, "aluno_status")
+    card = create_card(client)
+    updated = client.patch(
+        f"/api/cards/{card['id']}", json={"title": "Novo título", "status": "mastered"}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["title"] == "Novo título"
+    assert updated.json()["status"] == "backlog"
+
+    created = client.post(
+        "/api/cards",
+        json={"subject_id": card["subject_id"], "title": "Outro", "status": "mastered"},
+    )
+    assert created.status_code == 201
+    assert created.json()["status"] == "backlog"
+
+
+def test_allocation_migration_is_idempotent(tmp_path):
+    from app.database import is_sqlite
+
+    assert is_sqlite
+    target_engine = create_engine(
+        f"sqlite:///{ (tmp_path / 'antigo.db').as_posix() }"
+    )
+    with target_engine.begin() as connection:
+        connection.exec_driver_sql(
+            """CREATE TABLE allocations (
+                 id INTEGER NOT NULL PRIMARY KEY,
+                 user_id INTEGER NOT NULL,
+                 card_id INTEGER NOT NULL,
+                 week_start DATE NOT NULL,
+                 assigned_day INTEGER NOT NULL,
+                 position_order INTEGER DEFAULT 0 NOT NULL,
+                 studied_at DATETIME,
+                 created_at DATETIME NOT NULL,
+                 UNIQUE (card_id, week_start)
+               )"""
+        )
+        for row_id, card_id, day in ((1, 1, 0), (2, 2, 0), (3, 3, 2)):
+            connection.exec_driver_sql(
+                "INSERT INTO allocations "
+                "(id, user_id, card_id, week_start, assigned_day, position_order, created_at) "
+                f"VALUES ({row_id}, 1, {card_id}, '2026-01-05', {day}, 0, '2026-01-01')"
+            )
+
+    migrate_allocations(target_engine)
+    migrate_allocations(target_engine)
+
+    unique_keys = {
+        frozenset(constraint["column_names"])
+        for constraint in inspect(target_engine).get_unique_constraints("allocations")
+    }
+    assert frozenset({"card_id", "week_start", "assigned_day"}) in unique_keys
+    assert frozenset({"card_id", "week_start"}) not in unique_keys
+
+    with target_engine.begin() as connection:
+        ids = connection.exec_driver_sql(
+            "SELECT id FROM allocations ORDER BY id"
+        ).scalars().all()
+        assert ids == [1, 2, 3]
+        # Depois da migração, o mesmo card pode ocupar outro dia da mesma semana.
+        connection.exec_driver_sql(
+            "INSERT INTO allocations "
+            "(user_id, card_id, week_start, assigned_day, position_order, created_at) "
+            "VALUES (1, 1, '2026-01-05', 2, 0, '2026-01-01')"
+        )
+    target_engine.dispose()
 
 
 def test_feynman_notes_and_ai_gating(client):
@@ -303,8 +465,6 @@ def enable_ai_for(engine, username):
 
 def test_gemini_analysis_is_persisted(client, engine, monkeypatch):
     monkeypatch.setattr(auth_module, "AI_ENABLED", True)
-    monkeypatch.setattr(feynman_module, "AI_AUTO_MASTERY", True)
-    monkeypatch.setattr(feynman_module, "AI_MASTERY_THRESHOLD", 8)
     register(client, "aluno_ia")
     enable_ai_for(engine, "aluno_ia")
     card = create_card(client)
@@ -335,7 +495,8 @@ def test_gemini_analysis_is_persisted(client, engine, monkeypatch):
         assert analysis is not None
         assert analysis.score == 9
         assert analysis.model == feynman_module.GEMINI_MODEL
-        assert db.get(StudyCard, card["id"]).status == "mastered"
+        # A nota da IA orienta o estudo, mas não promove o card sozinha.
+        assert db.get(StudyCard, card["id"]).status == "backlog"
 
 
 def test_ai_rate_limit_uses_saved_analyses(client, engine, monkeypatch):

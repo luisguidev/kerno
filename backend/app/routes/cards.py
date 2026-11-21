@@ -90,7 +90,6 @@ def create_card(
         subject_id=payload.subject_id,
         title=payload.title,
         description=payload.description,
-        status=payload.status,
         difficulty=payload.difficulty,
     )
     db.add(card)

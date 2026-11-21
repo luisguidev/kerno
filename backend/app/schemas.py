@@ -64,7 +64,6 @@ class CardCreate(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     description: Optional[str] = Field(default=None, max_length=4000)
     difficulty: int = Field(default=3, ge=1, le=5)
-    status: str = Field(default="backlog", pattern=r"^(backlog|studying|mastered)$")
     week_start: Optional[date] = None
     assigned_day: Optional[int] = Field(default=None, ge=0, le=6)
 
@@ -74,7 +73,6 @@ class CardUpdate(BaseModel):
     title: Optional[str] = Field(default=None, min_length=1, max_length=160)
     description: Optional[str] = Field(default=None, max_length=4000)
     difficulty: Optional[int] = Field(default=None, ge=1, le=5)
-    status: Optional[str] = Field(default=None, pattern=r"^(backlog|studying|mastered)$")
 
 
 class CardOut(BaseModel):

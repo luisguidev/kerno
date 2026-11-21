@@ -43,23 +43,22 @@ Variáveis principais:
 | `GEMINI_MODEL` | Modelo Gemini usado (padrão: `gemini-3.8-flash`). Modelos antigos como `gemini-2.5-flash` não estão mais disponíveis para novos projetos |
 | `AI_TIMEOUT_SECONDS` | Timeout da chamada ao Gemini (padrão: `60`) |
 | `AI_RATE_LIMIT_PER_HOUR` | Limite de análises por usuário a cada hora (padrão: `10`) |
-| `AI_AUTO_MASTERY` | Marca o card como `mastered` quando a nota atinge o limiar |
-| `AI_MASTERY_THRESHOLD` | Nota mínima para auto-mastery (padrão: `8`) |
 
 ## Regras do dashboard
 
-- A semana começa na segunda-feira. Cada card é alocado em `(semana, dia)`.
-- Semana atual: criar, editar, mover, excluir e marcar como estudado. Os 7 dias aparecem juntos quando a resolução permite. O backlog fica na lateral, agrupado por área: arraste um card até o dia desejado (ou clique no card e depois no dia). Cards já alocados podem ser arrastados entre dias ou soltos de volta no backlog.
+- A semana começa na segunda-feira. Cada estudo é uma alocação em `(card, semana, dia)`.
+- Semana atual: criar, editar, mover, excluir e marcar como estudado. Os 7 dias aparecem juntos quando a resolução permite. A fila fica na lateral, agrupada por área, e **sempre mostra todos os cards**: arraste um card até o dia desejado (ou clique nele e depois no dia). O mesmo card pode ser agendado em vários dias da semana, mas não duas vezes no mesmo dia. Remover um agendamento não remove o card da fila.
 - Semana passada: histórico congelado para alocação; notas de Feynman continuam disponíveis.
-- Semana futura: somente lembretes de revisão. Um card alocado na semana `W`, dia `D`, reaparece como revisão na semana `W+3`, mesmo dia `D`.
-- A revisão pode ser marcada como feita e desfeita; ela não altera a alocação original.
-- O status do card não é escolhido pelo usuário: começa como `backlog`, passa a `studying` quando o estudo é marcado e a `mastered` quando a revisão é concluída.
+- Semana futura: somente lembretes de revisão. Estudos da semana `W` reaparecem como revisão na semana `W+3`. Vários estudos do **mesmo card** na semana `W` viram **uma única revisão** em `W+3`, com o número de estudos que a geraram.
+- A revisão agrupada pode ser marcada como feita e desfeita; ela não altera as alocações originais. Concluí-la marca como revisados todos os estudos do card naquela semana.
+- O status do card nunca é escolhido pelo usuário nem pela IA: começa como `backlog`, passa a `studying` quando qualquer estudo é marcado e só vira `mastered` quando **todas** as revisões geradas por suas alocações foram concluídas. Desfazer uma revisão ou adicionar um novo estudo devolve o card para `studying`.
+- Bancos SQLite/Postgres já existentes têm a restrição de unicidade migrada automaticamente na inicialização (`migrate_allocations`): de `(card_id, week_start)` para `(card_id, week_start, assigned_day)`.
 
 ## Regra de Feynman e IA (Gemini)
 
 Cada card pode ter várias versões de explicação. Na lateral, os cards aparecem agrupados por área: arraste o card até a área de explicação (ou clique nele). A nota **não** é autoavaliada: quando a IA está ativa, o Gemini devolve nota de 0 a 10, pontos fortes, pontos a melhorar e recomendações. O resultado fica salvo por versão em `ai_analyses`.
 
-A análise é **direta**: `POST /api/ai/analyze/{note_id}` chama o Gemini, salva o resultado e já devolve o JSON da análise. Não há fila, worker, polling nem dependência de LM Studio — o modelo roda inteiro no serviço do Google.
+A análise é **direta**: `POST /api/ai/analyze/{note_id}` chama o Gemini, salva o resultado e já devolve o JSON da análise. Não há fila, worker, polling nem dependência de LM Studio — o modelo roda inteiro no serviço do Google. A nota da IA orienta os estudos, mas **não altera o status do card**: só as revisões concluídas definem o domínio.
 
 ### Como configurar
 
