@@ -32,9 +32,9 @@ const dayOptions = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado",
 
 const weekNotices = {
   current:
-    "Esta é a única semana que você pode alterar. Clique em um card para editar seu conteúdo, marcar o estudo como feito ou abrir a Regra de Feynman. Se o plano mudar, arraste o card para outro dia ou de volta ao backlog.",
+    "Esta é a única semana que você pode alterar. Clique em um card para editar o conteúdo, marcar o estudo como feito ou abrir a Regra de Feynman. Se o plano mudar, arraste o card para outro dia ou devolva-o à fila.",
   next:
-    "Você está olhando a próxima semana. Ela ainda não pode ser editada: use o botão &ldquo;Hoje&rdquo; para voltar ao presente e ajustar o plano. As revisões de três semanas atrás já aparecem aqui no mesmo dia da alocação original.",
+    "Você está olhando a próxima semana. Ela ainda não pode ser editada: use o botão “Hoje” para voltar ao presente e ajustar o plano. As revisões de três semanas atrás já aparecem aqui no mesmo dia da alocação original.",
   past:
     "Esta semana está congelada: o que foi estudado não muda mais. Ela serve como histórico e você ainda pode clicar em um card para consultar as explicações salvas na Regra de Feynman.",
   future:
@@ -42,10 +42,10 @@ const weekNotices = {
 };
 
 const stateLabels = {
-  current: "Semana atual · editável",
-  next: "Próxima · somente leitura",
-  past: "Histórico · somente leitura",
-  future: "Futura · lembretes",
+  current: "Atual · editável",
+  next: "Próxima · leitura",
+  past: "Histórico · leitura",
+  future: "Futura · revisões",
 };
 
 function isPlanning() {
@@ -226,10 +226,10 @@ function renderBacklogFilters(cards) {
 function renderBacklog(cards) {
   const notice = document.getElementById("backlog-notice");
   const planning = isPlanning();
-  notice.className = planning ? "muted" : "callout warn";
+  notice.className = planning ? "muted" : "callout callout--warn";
   notice.innerHTML = planning
-    ? "Selecione um card aqui e clique em um dia da grade, ou simplesmente arraste-o até lá."
-    : "O planejamento só acontece na semana atual. Use o botão &ldquo;Hoje&rdquo; no cabeçalho da grade para liberar a edição.";
+    ? "Selecione um card e clique em um dia da grade, ou arraste-o até lá."
+    : "O planejamento só acontece na semana atual. Use o botão “Hoje” no cabeçalho para liberar a edição.";
 
   renderBacklogFilters(cards);
 
@@ -245,7 +245,7 @@ function renderBacklog(cards) {
   if (!visible.length) {
     root.innerHTML = cards.length
       ? '<p class="empty-hint">Nenhum card corresponde à busca ou ao filtro atual.</p>'
-      : '<p class="empty-hint">Tudo já está na semana. Solte um card aqui para devolvê-lo ao backlog.</p>';
+      : '<p class="empty-hint">Tudo já está na semana. Solte um card aqui para devolvê-lo à fila.</p>';
     return;
   }
 
@@ -324,35 +324,43 @@ async function openItem(id, kind) {
     .join("");
 
   const body = `
-    <label>Título</label>
-    <input id="m-title" value="${escapeHtml(item.title)}" ${editable ? "" : "disabled"}>
-    <div style="height:10px"></div>
-    <label>Matéria</label>
-    <select id="m-subject" ${editable ? "" : "disabled"}>${subjectOptions}</select>
-    <div style="height:10px"></div>
-    <label>Descrição</label>
-    <textarea id="m-description" style="min-height:90px" ${editable ? "" : "disabled"}>${escapeHtml(item.description || "")}</textarea>
-    <div style="height:10px"></div>
-    <label>Status</label>
-    <select id="m-status" ${editable ? "" : "disabled"}>
-      <option value="backlog" ${item.status === "backlog" ? "selected" : ""}>Backlog</option>
-      <option value="studying" ${item.status === "studying" ? "selected" : ""}>Em andamento</option>
-      <option value="mastered" ${item.status === "mastered" ? "selected" : ""}>Dominado</option>
-    </select>
+    <div class="field">
+      <label for="m-title">Título</label>
+      <input id="m-title" value="${escapeHtml(item.title)}" ${editable ? "" : "disabled"}>
+    </div>
+    <div class="field">
+      <label for="m-subject">Matéria</label>
+      <select id="m-subject" ${editable ? "" : "disabled"}>${subjectOptions}</select>
+    </div>
+    <div class="field">
+      <label for="m-description">Descrição</label>
+      <textarea id="m-description" style="min-height:90px" ${editable ? "" : "disabled"}>${escapeHtml(item.description || "")}</textarea>
+    </div>
+    <div class="field">
+      <label for="m-status">Status</label>
+      <select id="m-status" ${editable ? "" : "disabled"}>
+        <option value="backlog" ${item.status === "backlog" ? "selected" : ""}>Na fila</option>
+        <option value="studying" ${item.status === "studying" ? "selected" : ""}>Em andamento</option>
+        <option value="mastered" ${item.status === "mastered" ? "selected" : ""}>Dominado</option>
+      </select>
+    </div>
     <div class="form-actions">
       ${editable ? '<button class="btn btn-primary" id="m-save" type="button">Salvar</button>' : ""}
       <button class="btn" id="m-feynman" type="button">Regra de Feynman</button>
       ${editable ? `<button class="btn btn-success" id="m-studied" type="button">${item.completed ? "Desmarcar estudo" : "Marcar como estudado"}</button>` : ""}
-      ${editable ? '<button class="btn btn-danger" id="m-delete" type="button">Devolver ao backlog</button>' : ""}
+      ${editable ? '<button class="btn btn-danger" id="m-delete" type="button">Devolver à fila</button>' : ""}
     </div>
     ${editable ? `
-      <hr style="border:none;border-top:1px solid var(--border);margin:18px 0">
-      <label>Mover para outro dia</label>
-      <div class="form-actions">
-        <select id="m-day">${dayOptions}</select>
-        <button class="btn" id="m-move" type="button">Mover</button>
+      <div class="modal-divider"></div>
+      <div class="field">
+        <label for="m-day">Mover para outro dia</label>
+        <div class="form-actions">
+          <select id="m-day">${dayOptions}</select>
+          <button class="btn" id="m-move" type="button">Mover</button>
+        </div>
       </div>` : ""}
     ${isReview ? `
+      <div class="modal-divider"></div>
       <div class="form-actions">
         <button class="btn ${item.completed ? "" : "btn-success"}" id="m-review" type="button">
           ${item.completed ? "Desfazer revisão" : "Marcar revisão como feita"}
@@ -403,7 +411,7 @@ async function openItem(id, kind) {
     root.querySelector("#m-delete")?.addEventListener("click", () =>
       run(
         () => api(`/api/allocations/${item.allocation_id}`, { method: "DELETE" }),
-        "Card devolvido ao backlog"
+        "Card devolvido à fila"
       )
     );
 
@@ -489,7 +497,7 @@ backlogPanel.addEventListener("drop", async (event) => {
   if (payload.kind !== "allocation" || !isPlanning()) return;
   try {
     await api(`/api/allocations/${payload.id}`, { method: "DELETE" });
-    toast("Card devolvido ao backlog", "success");
+    toast("Card devolvido à fila", "success");
     load();
   } catch (error) {
     toast(error.message, "error");

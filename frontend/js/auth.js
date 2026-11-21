@@ -28,7 +28,7 @@ const copy = {
   },
   register: {
     eyebrow: "Primeiros passos",
-    title: "Comece a organizar seus estudos",
+    title: "Comece pelo básico",
     subtitle:
       "Crie uma conta para montar seu plano semanal, guardar explicações da Regra de Feynman e acompanhar seus recordes de cálculo. É rápido e não pede mais dados do que o necessário.",
   },

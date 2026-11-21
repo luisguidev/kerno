@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Entre no Kerno para organizar seus estudos com planejamento semanal, Feynman e cálculo mental.">
   <title>Kerno · Entrar</title>
   <script>
     (function () {
@@ -15,60 +16,65 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/static/css/variables.css">
-  <link rel="stylesheet" href="/static/css/reset.css">
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
 </head>
 <body class="auth-page">
-  <button class="theme-toggle-floating" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">☾</button>
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <button class="btn btn-small auth-theme" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
+    <span data-theme-icon>☾</span><span class="sr-only">Alternar tema</span>
+  </button>
+
   <div class="auth-shell">
-    <div class="auth-layout">
-      <aside class="auth-pitch">
-        <p class="brand">kerno</p>
-        <h2>Seu estudo, organizado do jeito que você aprende.</h2>
+    <div class="auth-card">
+      <aside class="auth-aside">
+        <a class="brand" href="login.html">kerno</a>
+        <h2>Estudar fica mais leve quando o caminho está claro.</h2>
         <p>
-          O Kerno reúne planejamento semanal, a Regra de Feynman e treino de cálculo mental
-          em um só lugar. A ideia é tirar o peso da decisão &ldquo;o que eu estudo hoje?&rdquo;
-          e deixar sua energia para o que importa: entender de verdade.
+          O Kerno reúne planejamento semanal, a Regra de Feynman e treino de cálculo mental em um
+          só lugar. A ideia é tirar o peso da decisão &ldquo;o que eu estudo hoje?&rdquo; e deixar
+          sua energia para o que importa: entender de verdade.
         </p>
-        <ul>
+        <ul class="value-list">
           <li>
-            <span class="pitch-icon" aria-hidden="true">1</span>
+            <span class="value-icon" aria-hidden="true">1</span>
             <div>
               <strong>Planeje a semana</strong>
               <small>Distribua seus cards pelos dias e acompanhe as revisões que voltam três semanas depois.</small>
             </div>
           </li>
           <li>
-            <span class="pitch-icon" aria-hidden="true">2</span>
+            <span class="value-icon" aria-hidden="true">2</span>
             <div>
               <strong>Explique com palavras simples</strong>
               <small>A Regra de Feynman transforma o que você acha que sabe no que você realmente sabe.</small>
             </div>
           </li>
           <li>
-            <span class="pitch-icon" aria-hidden="true">3</span>
+            <span class="value-icon" aria-hidden="true">3</span>
             <div>
               <strong>Treine o cálculo mental</strong>
               <small>Sprints curtos e sobrevivência para ganhar agilidade com números no dia a dia.</small>
             </div>
           </li>
         </ul>
-        <p style="margin-top:28px">
-          Cada conta é independente: suas matérias, notas, recordes e permissões de IA ficam
-          separados dos demais usuários.
-        </p>
+        <p>Cada conta é independente: matérias, notas, recordes e permissões de IA ficam separados.</p>
       </aside>
 
-      <section class="auth-form-side">
-        <p class="eyebrow" id="auth-eyebrow">Acesse sua conta</p>
-        <h1 id="auth-title">Bem-vindo de volta</h1>
-        <p class="page-subtitle" id="auth-subtitle">
-          Entre para continuar de onde você parou. Seu plano da semana e suas explicações
-          salvas estarão esperando por você.
-        </p>
+      <main class="auth-main" id="conteudo">
+        <div class="auth-head">
+          <p class="eyebrow" id="auth-eyebrow">Acesse sua conta</p>
+          <h1 id="auth-title">Bem-vindo de volta</h1>
+          <p class="lede" id="auth-subtitle">
+            Entre para continuar de onde você parou. Seu plano da semana e suas explicações
+            salvas estarão esperando por você.
+          </p>
+        </div>
 
-        <form id="login-form">
+        <form class="auth-form stack" id="login-form">
           <div class="field">
             <label for="login-username">Nome de usuário</label>
             <input id="login-username" name="username" autocomplete="username" placeholder="Ex.: luis" required>
@@ -81,11 +87,11 @@
           <button class="btn btn-primary auth-submit" type="submit">Entrar no Kerno</button>
         </form>
 
-        <form id="register-form" class="hidden">
+        <form class="auth-form stack hidden" id="register-form">
           <div class="field">
             <label for="register-username">Nome de usuário</label>
             <input id="register-username" name="username" autocomplete="username" minlength="3" placeholder="Ex.: luis" required>
-            <small>Pelo menos 3 caracteres. Ele aparece no canto superior das páginas.</small>
+            <small>Pelo menos 3 caracteres. Ele aparece no canto inferior da navegação.</small>
           </div>
           <div class="field">
             <label for="register-email">E-mail (opcional)</label>
@@ -108,9 +114,10 @@
           Já tem uma conta?
           <button type="button" data-auth-switch="login">Voltar para o acesso</button>
         </div>
-      </section>
+      </main>
     </div>
   </div>
+
   <div id="toast-root"></div>
   <script type="module" src="/static/js/auth.js"></script>
 </body>

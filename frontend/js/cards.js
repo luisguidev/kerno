@@ -14,7 +14,7 @@ const colorPalette = [
 ];
 
 const statusLabels = {
-  backlog: "Backlog",
+  backlog: "Na fila",
   studying: "Em andamento",
   mastered: "Dominado",
 };
@@ -268,33 +268,38 @@ function openSubjectModal(subject = null) {
   const currentArea = subject?.area || areas[0]?.name || "Natureza";
   const areaNames = Array.from(new Set([...areas.map((area) => area.name), currentArea]));
   const body = `
-    <label>Nome da matéria</label>
-    <input id="s-name" value="${escapeHtml(subject?.name || "")}">
-    <div style="height:10px"></div>
-    <label>Área</label>
-    <select id="s-area">
-      ${areaNames
-        .map(
-          (name) =>
-            `<option value="${escapeHtml(name)}" ${areaKey(name) === areaKey(currentArea) ? "selected" : ""}>${escapeHtml(name)}</option>`
-        )
-        .join("")}
-      <option value="__new__">+ Criar nova área</option>
-    </select>
-    <input id="s-area-new" class="hidden" placeholder="Nome da nova área" style="margin-top:8px">
-    <div style="height:10px"></div>
-    <label>Cor da matéria</label>
-    <div class="color-grid" id="s-color"></div>
-    <div style="height:10px"></div>
-    <label>Dificuldade</label>
-    <select id="s-difficulty">
-      ${[1, 2, 3, 4, 5]
-        .map(
-          (value) =>
-            `<option value="${value}" ${value === (subject?.difficulty || 3) ? "selected" : ""}>${value}</option>`
-        )
-        .join("")}
-    </select>
+    <div class="field">
+      <label for="s-name">Nome da matéria</label>
+      <input id="s-name" value="${escapeHtml(subject?.name || "")}">
+    </div>
+    <div class="field">
+      <label for="s-area">Área</label>
+      <select id="s-area">
+        ${areaNames
+          .map(
+            (name) =>
+              `<option value="${escapeHtml(name)}" ${areaKey(name) === areaKey(currentArea) ? "selected" : ""}>${escapeHtml(name)}</option>`
+          )
+          .join("")}
+        <option value="__new__">+ Criar nova área</option>
+      </select>
+      <input id="s-area-new" class="hidden" placeholder="Nome da nova área">
+    </div>
+    <div class="field">
+      <label>Cor da matéria</label>
+      <div class="color-grid" id="s-color"></div>
+    </div>
+    <div class="field">
+      <label for="s-difficulty">Dificuldade</label>
+      <select id="s-difficulty">
+        ${[1, 2, 3, 4, 5]
+          .map(
+            (value) =>
+              `<option value="${value}" ${value === (subject?.difficulty || 3) ? "selected" : ""}>${value}</option>`
+          )
+          .join("")}
+      </select>
+    </div>
     <div class="form-actions">
       <button class="btn btn-primary" id="save" type="button">Salvar</button>
       ${editing ? '<button class="btn btn-danger" id="delete" type="button">Excluir</button>' : ""}
@@ -408,19 +413,16 @@ document.getElementById("card-list").addEventListener("click", (event) => {
 
   openModal(
     "Editar card",
-    `<label>Título</label><input id="c-title" value="${escapeHtml(card.title)}">
-     <div style="height:10px"></div>
-     <label>Matéria</label><div id="c-subject-picker"></div>
-     <div style="height:10px"></div>
-     <label>Descrição</label><textarea id="c-description" style="min-height:100px">${escapeHtml(card.description || "")}</textarea>
-     <div style="height:10px"></div>
-     <label>Dificuldade</label><select id="c-difficulty">
+    `<div class="field"><label for="c-title">Título</label><input id="c-title" value="${escapeHtml(card.title)}"></div>
+     <div class="field"><label>Matéria</label><div id="c-subject-picker"></div></div>
+     <div class="field"><label for="c-description">Descrição</label><textarea id="c-description" style="min-height:100px">${escapeHtml(card.description || "")}</textarea></div>
+     <div class="field"><label for="c-difficulty">Dificuldade</label><select id="c-difficulty">
        ${[1, 2, 3, 4, 5].map((value) => `<option value="${value}" ${value === card.difficulty ? "selected" : ""}>${value}</option>`).join("")}
-     </select>
-      <div style="height:10px"></div>
-      <label>Status atual</label>
-      <div><span class="tag ${card.status === "mastered" ? "mastered" : card.status === "studying" ? "studying" : ""}">${escapeHtml(statusLabels[card.status] || card.status)}</span></div>
-      <div class="form-actions"><button class="btn btn-primary" id="save" type="button">Salvar</button></div>`,
+     </select></div>
+     <div class="field"><label>Status atual</label>
+       <div><span class="tag ${card.status === "mastered" ? "mastered" : card.status === "studying" ? "studying" : ""}">${escapeHtml(statusLabels[card.status] || card.status)}</span></div>
+     </div>
+     <div class="form-actions"><button class="btn btn-primary" id="save" type="button">Salvar</button></div>`,
     (root, close) => {
       const getSubjectId = renderSubjectPicker(root.querySelector("#c-subject-picker"), card.subject_id);
       root.querySelector("#save").addEventListener("click", () =>

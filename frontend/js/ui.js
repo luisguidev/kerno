@@ -17,7 +17,9 @@ function applyTheme(theme, persist = false) {
   }
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
     const goingTo = theme === "dark" ? "claro" : "escuro";
-    button.textContent = theme === "dark" ? "☀" : "☾";
+    const icon = button.querySelector("[data-theme-icon]");
+    if (icon) icon.textContent = theme === "dark" ? "☀" : "☾";
+    else button.textContent = theme === "dark" ? "☀" : "☾";
     button.setAttribute("aria-label", `Ativar tema ${goingTo}`);
     button.title = `Tema ${goingTo}`;
   });
@@ -109,8 +111,19 @@ export function openModal(title, bodyHtml, setup) {
 
 export function setupNav() {
   const current = location.pathname.split("/").pop() || "index.html";
-  document.querySelectorAll(".main-nav a").forEach((link) => {
-    if (link.getAttribute("href") === current) link.classList.add("active");
+  let activeLabel = "";
+  document.querySelectorAll(".rail-nav a, .main-nav a").forEach((link) => {
+    const isActive = link.getAttribute("href") === current;
+    link.classList.toggle("active", isActive);
+    if (isActive) {
+      link.setAttribute("aria-current", "page");
+      activeLabel = link.textContent.trim().replace(/^\d+\s*/, "");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
+  document.querySelectorAll("[data-crumb-current]").forEach((crumb) => {
+    crumb.textContent = activeLabel || "Página";
   });
 }
 

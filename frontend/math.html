@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Treine cálculo mental com sprints curtos e modo sobrevivência.">
   <title>Kerno · Cálculo mental</title>
   <script>
     (function () {
@@ -15,143 +16,173 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/static/css/variables.css">
-  <link rel="stylesheet" href="/static/css/reset.css">
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
 </head>
 <body>
-  <header class="app-header">
-    <span class="brand">kerno</span>
-    <nav class="main-nav">
-      <a href="index.html">Dashboard</a>
-      <a href="cards.html">Cards</a>
-      <a href="feynman.html">Feynman</a>
-      <a href="math.html">Cálculo</a>
-    </nav>
-    <div class="user-area">
-      <button class="btn btn-small theme-toggle" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">☾</button>
-      <span id="user-label"></span>
-      <button class="btn btn-small" type="button" data-logout>Sair</button>
-    </div>
-  </header>
-  <main>
-    <div class="page-intro">
-      <p class="eyebrow">Treino de agilidade</p>
-      <h1 class="page-title">Cálculo mental</h1>
-      <p class="page-subtitle">
-        Aqui o objetivo não é resolver contas longas no papel &mdash; é treinar o reflexo.
-        Cada pergunta aparece com quatro alternativas e uma única resposta certa. Você escolhe
-        quais operações quer praticar, seleciona uma missão e responde no tempo que quiser: a
-        velocidade entra na pontuação como bônus, mas o que realmente importa é a sequência de
-        acertos. É você contra o seu próprio recorde. Sessões curtas e repetidas costumam render
-        mais do que uma maratona; dez minutos por dia já fazem diferença.
-      </p>
-    </div>
-
-    <section class="card help-card">
-      <p class="eyebrow">Como funciona a pontuação</p>
-      <h2>Acertos, velocidade e combo</h2>
-      <p class="muted prose">
-        Cada operação tem uma base de pontos diferente &mdash; uma adição vale menos que uma
-        potenciação, por exemplo. Sobre essa base entram dois multiplicadores: um bônus de
-        velocidade, maior quando você responde rápido, e um bônus de sequência, que cresce a
-        cada acerto seguido e volta a zero quando você erra. Por isso uma sequência longa de
-        contas simples pode valer mais do que alguns acertos difíceis e espalhados.
-      </p>
-      <div class="help-grid">
-        <div class="help-item">
-          <h3>Missão 10 cálculos</h3>
-          <p>Um sprint fechado: responda dez perguntas e receba um resumo com pontuação, acertos e tempo médio. Ideal para aquecer ou para caber numa pausa curta.</p>
-        </div>
-        <div class="help-item">
-          <h3>Sobrevivência</h3>
-          <p>Não há fim pré-definido: você continua acertando até errar. O recorde é o tamanho da sequência. Ideal para testar até onde seu foco aguenta.</p>
-        </div>
-        <div class="help-item">
-          <h3>Frações e porcentagens</h3>
-          <p>O valor é mantido com exatidão: &ldquo;1/4 de 10&rdquo; resulta em 2,5, nunca em 2. As alternativas são construídas para exigir o cálculo, não a aproximação.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="card" id="config-card" style="margin-top:18px">
-      <p class="eyebrow">Passo 1</p>
-      <h2>Operações do treino</h2>
-      <p class="muted" style="margin:4px 0 10px">
-        Todas vêm marcadas por padrão. Desmarque apenas o que você não quer praticar agora
-        &mdash; quanto mais focado o conjunto, mais rápido você evolui naquele tipo de conta.
-      </p>
-      <div class="op-grid" id="op-grid"></div>
-      <span class="tag" style="display:inline-block;margin-top:12px">Intervalo fixo: 1 a 1000</span>
-
-      <div class="example-strip">
-        <span class="muted">Na prática:</span>
-        <span class="example">48 + 27</span>
-        <span class="example">360 ÷ 12</span>
-        <span class="example">15% de 240</span>
-        <span class="example">3/4 de 80</span>
-        <span class="example">2⁵</span>
-        <span class="example">√81</span>
-      </div>
-
-      <div style="height:22px"></div>
-      <p class="eyebrow">Passo 2</p>
-      <label>Escolha sua missão</label>
-      <div class="mode-grid">
-        <button class="mode-card selected" data-mode="fixed10" aria-pressed="true" type="button">
-          <span class="mode-badge">10</span>
-          <strong>Missão 10 cálculos</strong>
-          <span class="muted">Um sprint curto: responda 10 perguntas e feche com pontuação, acertos e tempo médio.</span>
-          <span class="tag">Ideal para aquecer</span>
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <div class="app-shell">
+    <aside class="app-rail" aria-label="Navegação principal">
+      <a class="brand" href="index.html">kerno</a>
+      <nav class="rail-nav">
+        <a href="index.html"><span class="nav-mark">01</span><span>Painel</span></a>
+        <a href="cards.html"><span class="nav-mark">02</span><span>Cards</span></a>
+        <a href="feynman.html"><span class="nav-mark">03</span><span>Feynman</span></a>
+        <a href="math.html"><span class="nav-mark">04</span><span>Cálculo</span></a>
+      </nav>
+      <div class="rail-foot">
+        <button class="rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
+          <span class="rail-action__icon" data-theme-icon>☾</span>
+          <span class="rail-action__label">Tema</span>
         </button>
-        <button class="mode-card" data-mode="survival" aria-pressed="false" type="button">
-          <span class="mode-badge">∞</span>
-          <strong>Sobrevivência</strong>
-          <span class="muted">Sem rede de proteção: siga acertando até errar. O recorde é o tamanho da sua sequência.</span>
-          <span class="tag">Ideal para testar limites</span>
+        <div class="rail-user" id="user-label">Carregando...</div>
+        <button class="rail-action" type="button" data-logout>
+          <span class="rail-action__icon" aria-hidden="true">↪</span>
+          <span class="rail-action__label">Sair</span>
         </button>
       </div>
+    </aside>
 
-      <div class="form-actions">
-        <button class="btn btn-primary" id="start" type="button">Começar desafio</button>
-      </div>
-    </section>
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="topbar__crumb">Estudo <span>/</span> <strong data-crumb-current>Cálculo</strong></div>
+        <div class="topbar__actions">
+          <a class="btn btn-small" href="index.html">Ver semana</a>
+        </div>
+      </header>
 
-    <section class="card hidden" id="game-card">
-      <div class="question-header">
-        <span id="q-progress"></span>
-        <span id="q-combo" class="combo-badge">Combo x0</span>
-        <span id="q-timer">0.0s</span>
-      </div>
-      <div class="question-display" id="q-display"></div>
-      <div class="alternatives" id="alternatives"></div>
-      <p class="feedback" id="feedback"></p>
-      <div class="form-actions" style="justify-content:center">
-        <button class="btn btn-primary hidden" id="next" type="button">Próxima pergunta</button>
-      </div>
-      <div class="stats-row" style="margin-top:18px">
-        <div class="stat"><strong id="s-score">0</strong><span>pontos</span></div>
-        <div class="stat"><strong id="s-streak">0</strong><span>sequência</span></div>
-        <div class="stat"><strong id="s-correct">0</strong><span>acertos</span></div>
-      </div>
-    </section>
+      <main id="conteudo" class="page">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">Treino de agilidade</p>
+            <h1 class="page-title">Cálculo mental.</h1>
+            <p class="lede">
+              Aqui o objetivo não é resolver contas longas no papel &mdash; é treinar o reflexo.
+              Cada pergunta aparece com quatro alternativas e uma única resposta certa. Você
+              escolhe quais operações quer praticar, seleciona uma missão e responde no tempo que
+              quiser: a velocidade entra na pontuação como bônus, mas o que realmente importa é a
+              sequência de acertos. Sessões curtas e repetidas costumam render mais do que uma
+              maratona; dez minutos por dia já fazem diferença.
+            </p>
+          </div>
+          <aside class="page-help callout">
+            <strong>Seu único adversário</strong>
+            <p>
+              A pontuação compara você com o seu próprio recorde. Não há ranking entre usuários:
+              a meta é bater o resultado da última sessão.
+            </p>
+          </aside>
+        </header>
 
-    <section class="card hidden" id="summary-card">
-      <p class="eyebrow">Passo 3</p>
-      <h2>Resultado</h2>
-      <p class="muted">
-        Cada missão termina com um resultado. Bata seu próprio recorde para subir de faixa.
-      </p>
-      <div id="rank" class="rank">Faixa: calculando...</div>
-      <div class="stats-row" id="summary-stats"></div>
-      <h3>Recordes</h3>
-      <p class="muted">Seus melhores resultados ficam salvos por modo e aparecem aqui na próxima visita.</p>
-      <div class="stats-row" id="records"></div>
-      <div class="form-actions">
-        <button class="btn btn-primary" id="play-again" type="button">Jogar novamente</button>
-      </div>
-    </section>
-  </main>
+        <section class="panel">
+          <p class="eyebrow">Como funciona a pontuação</p>
+          <h2>Acertos, velocidade e combo</h2>
+          <p class="muted prose">
+            Cada operação tem uma base de pontos diferente &mdash; uma adição vale menos que uma
+            potenciação, por exemplo. Sobre essa base entram dois multiplicadores: um bônus de
+            velocidade, maior quando você responde rápido, e um bônus de sequência, que cresce a
+            cada acerto seguido e volta a zero quando você erra. Por isso uma sequência longa de
+            contas simples pode valer mais do que alguns acertos difíceis e espalhados.
+          </p>
+          <div class="help-grid">
+            <div class="help-item">
+              <h3>Missão 10 cálculos</h3>
+              <p>Um sprint fechado: responda dez perguntas e receba um resumo com pontuação, acertos e tempo médio. Ideal para aquecer.</p>
+            </div>
+            <div class="help-item">
+              <h3>Sobrevivência</h3>
+              <p>Não há fim pré-definido: você continua acertando até errar. O recorde é o tamanho da sequência.</p>
+            </div>
+            <div class="help-item">
+              <h3>Frações e porcentagens</h3>
+              <p>O valor é mantido com exatidão: &ldquo;1/4 de 10&rdquo; resulta em 2,5, nunca em 2. As alternativas exigem o cálculo, não a aproximação.</p>
+            </div>
+          </div>
+        </section>
+
+        <div class="setup-sections" style="margin-top:16px">
+          <section class="setup-section panel" id="config-card">
+            <p class="eyebrow">Passo 1</p>
+            <h2>Operações do treino</h2>
+            <p class="muted" style="margin:4px 0 10px">
+              Todas vêm marcadas por padrão. Desmarque apenas o que você não quer praticar agora
+              &mdash; quanto mais focado o conjunto, mais rápido você evolui naquele tipo de conta.
+            </p>
+            <div class="op-grid" id="op-grid"></div>
+            <span class="tag" style="display:inline-block;margin-top:12px">Intervalo fixo: 1 a 1000</span>
+            <div class="example-strip">
+              <span class="muted">Na prática:</span>
+              <span class="example">48 + 27</span>
+              <span class="example">360 ÷ 12</span>
+              <span class="example">15% de 240</span>
+              <span class="example">3/4 de 80</span>
+              <span class="example">2⁵</span>
+              <span class="example">√81</span>
+            </div>
+            <div class="modal-divider" style="margin:22px 0"></div>
+            <p class="eyebrow">Passo 2</p>
+            <label>Escolha sua missão</label>
+            <div class="mode-grid">
+              <button class="mode-card selected" data-mode="fixed10" aria-pressed="true" type="button">
+                <span class="mode-badge">10</span>
+                <strong>Missão 10 cálculos</strong>
+                <span class="muted">Um sprint curto: responda 10 perguntas e feche com pontuação, acertos e tempo médio.</span>
+                <span class="tag">Ideal para aquecer</span>
+              </button>
+              <button class="mode-card" data-mode="survival" aria-pressed="false" type="button">
+                <span class="mode-badge">∞</span>
+                <strong>Sobrevivência</strong>
+                <span class="muted">Sem rede de proteção: siga acertando até errar. O recorde é o tamanho da sua sequência.</span>
+                <span class="tag">Ideal para testar limites</span>
+              </button>
+            </div>
+            <div class="form-actions" style="margin-top:18px">
+              <button class="btn btn-primary" id="start" type="button">Começar desafio</button>
+            </div>
+          </section>
+
+          <section class="game-card hidden panel" id="game-card">
+            <div class="question-header">
+              <span id="q-progress"></span>
+              <span id="q-combo" class="combo-badge">Combo x0</span>
+              <span id="q-timer">0.0s</span>
+            </div>
+            <div class="question-display" id="q-display"></div>
+            <div class="alternatives" id="alternatives"></div>
+            <p class="feedback" id="feedback"></p>
+            <div class="form-actions" style="justify-content:center">
+              <button class="btn btn-primary hidden" id="next" type="button">Próxima pergunta</button>
+            </div>
+            <div class="stats-row game-stats">
+              <div class="stat"><strong id="s-score">0</strong><span>pontos</span></div>
+              <div class="stat"><strong id="s-streak">0</strong><span>sequência</span></div>
+              <div class="stat"><strong id="s-correct">0</strong><span>acertos</span></div>
+            </div>
+          </section>
+
+          <section class="summary-card hidden panel" id="summary-card">
+            <p class="eyebrow">Passo 3</p>
+            <h2>Resultado</h2>
+            <p class="muted rank-help">
+              Cada missão termina com um resultado. Bata seu próprio recorde para subir de faixa.
+            </p>
+            <div id="rank" class="rank">Faixa: calculando...</div>
+            <div class="stats-row" id="summary-stats"></div>
+            <h3>Recordes</h3>
+            <p class="muted">Seus melhores resultados ficam salvos por modo e aparecem aqui na próxima visita.</p>
+            <div class="stats-row" id="records" style="margin-top:10px"></div>
+            <div class="form-actions" style="margin-top:18px">
+              <button class="btn btn-primary" id="play-again" type="button">Jogar novamente</button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
   <div id="toast-root"></div>
   <script type="module" src="/static/js/math-engine.js"></script>
 </body>

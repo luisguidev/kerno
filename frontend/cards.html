@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kerno · Cards</title>
+  <meta name="description" content="Crie matérias e fichas de estudo, acompanhe o status de cada tópico.">
+  <title>Kerno · Biblioteca</title>
   <script>
     (function () {
       try {
@@ -15,124 +16,149 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/static/css/variables.css">
-  <link rel="stylesheet" href="/static/css/reset.css">
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
 </head>
 <body>
-  <header class="app-header">
-    <span class="brand">kerno</span>
-    <nav class="main-nav">
-      <a href="index.html">Dashboard</a>
-      <a href="cards.html">Cards</a>
-      <a href="feynman.html">Feynman</a>
-      <a href="math.html">Cálculo</a>
-    </nav>
-    <div class="user-area">
-      <button class="btn btn-small theme-toggle" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">☾</button>
-      <span id="user-label"></span>
-      <button class="btn btn-small" type="button" data-logout>Sair</button>
-    </div>
-  </header>
-  <main>
-    <div class="page-intro">
-      <p class="eyebrow">Sua biblioteca</p>
-      <h1 class="page-title">Biblioteca de estudo</h1>
-      <p class="page-subtitle">
-        É aqui que nascem as matérias e os tópicos que você quer dominar. Pense em um card como
-        uma ficha pequena e autosuficiente: um título claro, a matéria à qual pertence, uma
-        descrição ou link da aula e um nível de dificuldade. Um card recém-criado fica no
-        backlog; quando você o coloca em um dia no Dashboard ele entra na rotina, passa a
-        &ldquo;em andamento&rdquo; quando você marca o estudo e chega a &ldquo;dominado&rdquo;
-        depois que a revisão é concluída. Você pode criar quantos cards quiser e reorganizá-los
-        quantas vezes precisar &mdash; a biblioteca é o estoque, o Dashboard é o calendário.
-      </p>
-    </div>
-
-    <section class="card help-card">
-      <p class="eyebrow">Antes de criar</p>
-      <h2>O que faz um bom card?</h2>
-      <p class="muted prose">
-        Um bom card responde a uma pergunta específica e pode ser entendido sem contexto extra.
-        &ldquo;Derivadas da função exponencial&rdquo; é um título útil; &ldquo;Matemática&rdquo;
-        é amplo demais. Se você tiver uma aula gravada, cole o link na descrição para voltar a ela
-        depois. A dificuldade não muda o conteúdo &mdash; ela só ajuda você a escolher por onde
-        começar quando a semana estiver apertada.
-      </p>
-      <div class="steps">
-        <div class="step"><strong>Escolha a matéria</strong> na lista de matérias abaixo. Se ainda não existir, crie uma com o botão &ldquo;+ Nova matéria&rdquo;. Áreas parecidas são unificadas automaticamente.</div>
-        <div class="step"><strong>Descreva o tópico</strong> no campo Título, como se estivesse escrevendo o nome de uma pasta de estudos.</div>
-        <div class="step"><strong>Adicione contexto</strong> na descrição: uma definição curta, o link da aula ou o que você quer conseguir explicar no final.</div>
-        <div class="step"><strong>Crie o card</strong> e vá ao Dashboard para alocá-lo em um dia da semana. O status é controlado pelo sistema.</div>
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <div class="app-shell">
+    <aside class="app-rail" aria-label="Navegação principal">
+      <a class="brand" href="index.html">kerno</a>
+      <nav class="rail-nav">
+        <a href="index.html"><span class="nav-mark">01</span><span>Painel</span></a>
+        <a href="cards.html"><span class="nav-mark">02</span><span>Cards</span></a>
+        <a href="feynman.html"><span class="nav-mark">03</span><span>Feynman</span></a>
+        <a href="math.html"><span class="nav-mark">04</span><span>Cálculo</span></a>
+      </nav>
+      <div class="rail-foot">
+        <button class="rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
+          <span class="rail-action__icon" data-theme-icon>☾</span>
+          <span class="rail-action__label">Tema</span>
+        </button>
+        <div class="rail-user" id="user-label">Carregando...</div>
+        <button class="rail-action" type="button" data-logout>
+          <span class="rail-action__icon" aria-hidden="true">↪</span>
+          <span class="rail-action__label">Sair</span>
+        </button>
       </div>
-    </section>
+    </aside>
 
-    <section class="card library-composer" style="margin-top:18px">
-      <header class="section-head">
-        <div>
-          <p class="eyebrow">Comece aqui</p>
-          <h2>Matérias e novo card</h2>
-          <p class="muted">
-            Selecione uma matéria, descreva o tópico e crie o card. O caminho é:
-            <strong>backlog &rarr; em andamento &rarr; dominado</strong>.
-          </p>
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="topbar__crumb">Estudo <span>/</span> <strong data-crumb-current>Cards</strong></div>
+        <div class="topbar__actions">
+          <a class="btn btn-small" href="index.html">Ver semana</a>
         </div>
-        <button class="btn" id="new-subject" type="button">+ Nova matéria</button>
       </header>
 
-      <div class="library-split">
-        <div class="subject-browser">
-          <h3>Matérias por área</h3>
-          <p class="muted">
-            Filtre por área para encontrar uma matéria rapidamente. Variações de maiúscula e
-            acento são unificadas: &ldquo;Matemática&rdquo; e &ldquo;matematica&rdquo; viram a
-            mesma entrada.
-          </p>
-          <div id="subject-filters" class="filter-row" role="group" aria-label="Filtrar matérias por área"></div>
-          <div id="subject-palette" class="subject-list"></div>
-        </div>
-
-        <div class="composer-form">
-          <div id="selected-subject" class="selected-subject">
-            <span class="placeholder">Selecione uma matéria na lista para começar.</span>
+      <main id="conteudo" class="page">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">Sua biblioteca</p>
+            <h1 class="page-title">Fichas que viram estudo.</h1>
+            <p class="lede">
+              Aqui nascem as matérias e os tópicos que você quer dominar. Pense em um card como
+              uma ficha pequena e autosuficiente: um título claro, a matéria à qual pertence, uma
+              descrição ou link da aula e um nível de dificuldade. Um card recém-criado fica na
+              fila; quando você o coloca em um dia no Painel, ele entra na rotina, passa a
+              &ldquo;em andamento&rdquo; quando você marca o estudo e chega a &ldquo;dominado&rdquo;
+              depois que a revisão é concluída.
+            </p>
           </div>
-          <form id="card-form" class="form-grid composer-grid">
-            <div><label for="card-title">Título</label><input id="card-title" name="title" placeholder="Ex.: Área do retângulo" required></div>
-            <div>
-              <label for="card-difficulty">Dificuldade</label>
-              <select id="card-difficulty" name="difficulty">
-                <option value="1">1 · muito fácil</option><option value="2">2 · fácil</option>
-                <option value="3" selected>3 · média</option><option value="4">4 · difícil</option>
-                <option value="5">5 · muito difícil</option>
-              </select>
-            </div>
-            <div style="grid-column:1/-1">
-              <label for="card-description">Descrição / link da aula</label>
-              <textarea id="card-description" name="description" style="min-height:80px" placeholder="Ex.: Relembrar por que base × altura conta os quadradinhos da superfície. Aula: https://..."></textarea>
-            </div>
-            <button class="btn btn-primary" type="submit">Criar card</button>
-          </form>
-        </div>
-      </div>
-    </section>
+          <aside class="page-help callout">
+            <strong>Biblioteca × calendário</strong>
+            <p>
+              Pense na biblioteca como o estoque e no Painel como o calendário. Criar um card
+              não agenda nada: você escolhe quando estudá-lo alocando-o em um dia da semana.
+            </p>
+          </aside>
+        </header>
 
-    <section class="card library-section" style="margin-top:18px">
-      <header class="section-head">
-        <div>
-          <p class="eyebrow">Sua biblioteca</p>
-          <h2>Cards criados</h2>
+        <section class="panel help-card">
+          <p class="eyebrow">Antes de criar</p>
+          <h2>O que faz um bom card?</h2>
           <p class="muted prose">
-            Cada card aparece como uma ficha independente. Use <strong>Editar</strong> para ajustar
-            o conteúdo, <strong>Feynman</strong> para testar sua compreensão e <strong>Excluir</strong>
-            para limpar a biblioteca. Excluir um card também remove suas notas, análises de IA e
-            alocações relacionadas &mdash; não é uma ação que se desfaz.
+            Um bom card responde a uma pergunta específica e pode ser entendido sem contexto
+            extra. &ldquo;Derivadas da função exponencial&rdquo; é um título útil;
+            &ldquo;Matemática&rdquo; é amplo demais. A dificuldade não muda o conteúdo &mdash;
+            ela só ajuda você a escolher por onde começar quando a semana estiver apertada.
           </p>
-        </div>
-        <div id="card-filters" class="filter-row" role="group" aria-label="Filtrar cards por área"></div>
-      </header>
-      <div id="card-list" class="card-grid"></div>
-    </section>
-  </main>
+          <div class="steps">
+            <div class="step" data-step="1"><strong>Escolha a matéria</strong> na lista abaixo. Se ainda não existir, crie uma com &ldquo;Nova matéria&rdquo;. Áreas parecidas são unificadas automaticamente.</div>
+            <div class="step" data-step="2"><strong>Descreva o tópico</strong> no campo Título, como se estivesse nomeando uma pasta de estudos.</div>
+            <div class="step" data-step="3"><strong>Adicione contexto</strong> na descrição: uma definição curta, o link da aula ou o que você quer conseguir explicar no final.</div>
+            <div class="step" data-step="4"><strong>Crie o card</strong> e vá ao Painel para alocá-lo. O status é controlado pelo sistema.</div>
+          </div>
+        </section>
+
+        <section class="cards-workspace" style="margin-top:16px">
+          <div class="subject-panel">
+            <h2>Matérias</h2>
+            <p>Selecione uma matéria para associar ao novo card. Filtre por área para encontrar rápido.</p>
+            <div id="subject-filters" class="filter-row" role="group" aria-label="Filtrar matérias por área"></div>
+            <div id="subject-palette" class="subject-list" style="margin-top:12px"></div>
+          </div>
+
+          <div class="composer">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Comece aqui</p>
+                <h2>Novo card</h2>
+                <p>O caminho é: <strong>fila &rarr; em andamento &rarr; dominado</strong>.</p>
+              </div>
+              <button class="btn" id="new-subject" type="button">+ Nova matéria</button>
+            </div>
+            <div id="selected-subject" class="selected-subject">
+              <span class="placeholder">Selecione uma matéria na lista para começar.</span>
+            </div>
+            <form id="card-form" class="form-grid composer-grid" style="margin-top:14px">
+              <div class="field">
+                <label for="card-title">Título</label>
+                <input id="card-title" name="title" placeholder="Ex.: Área do retângulo" required>
+              </div>
+              <div class="field">
+                <label for="card-difficulty">Dificuldade</label>
+                <select id="card-difficulty" name="difficulty">
+                  <option value="1">1 · muito fácil</option>
+                  <option value="2">2 · fácil</option>
+                  <option value="3" selected>3 · média</option>
+                  <option value="4">4 · difícil</option>
+                  <option value="5">5 · muito difícil</option>
+                </select>
+              </div>
+              <div class="field field--full">
+                <label for="card-description">Descrição / link da aula</label>
+                <textarea id="card-description" name="description" style="min-height:80px"
+                          placeholder="Ex.: Relembrar por que base × altura conta os quadradinhos da superfície. Aula: https://..."></textarea>
+              </div>
+              <button class="btn btn-primary" type="submit">Criar card</button>
+            </form>
+          </div>
+        </section>
+
+        <section class="library-section">
+          <div class="library-toolbar">
+            <div>
+              <p class="eyebrow">Sua biblioteca</p>
+              <h2>Cards criados</h2>
+              <p class="prose">
+                Cada card aparece como uma ficha independente. Use <strong>Editar</strong> para
+                ajustar o conteúdo, <strong>Feynman</strong> para testar sua compreensão e
+                <strong>Excluir</strong> para limpar a biblioteca. Excluir um card também remove
+                suas notas, análises de IA e alocações relacionadas &mdash; não é uma ação que se desfaz.
+              </p>
+            </div>
+            <div id="card-filters" class="filter-row" role="group" aria-label="Filtrar cards por área"></div>
+          </div>
+          <div id="card-list" class="card-grid"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
   <div id="toast-root"></div>
   <script type="module" src="/static/js/cards.js"></script>
 </body>
