@@ -1,13 +1,33 @@
 from datetime import date, datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+COMMON_PASSWORDS = {
+    "1234567890",
+    "123456789",
+    "12345678",
+    "password",
+    "password123",
+    "senha123",
+    "senha1234",
+    "qwerty123",
+    "admin123",
+    "letmein",
+}
 
 
 class UserRegister(BaseModel):
     username: str = Field(min_length=3, max_length=40)
     email: Optional[str] = Field(default=None, max_length=120)
-    password: str = Field(min_length=6, max_length=200)
+    password: str = Field(min_length=10, max_length=200)
+
+    @field_validator("password")
+    @classmethod
+    def reject_common_passwords(cls, value: str) -> str:
+        if value.strip().lower() in COMMON_PASSWORDS:
+            raise ValueError("Escolha uma senha menos comum")
+        return value
 
 
 class UserLogin(BaseModel):

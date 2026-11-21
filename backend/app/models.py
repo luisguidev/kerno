@@ -28,6 +28,19 @@ class Session(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class AuthAttempt(SQLModel, table=True):
+    """Tentativas de login/cadastro para rate limit e auditoria (sem credenciais)."""
+
+    __tablename__ = "auth_attempts"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    kind: str = Field(index=True)
+    username: str = Field(index=True)
+    ip_hash: str = Field(index=True)
+    success: bool
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 class Subject(SQLModel, table=True):
     __tablename__ = "subjects"
     __table_args__ = (UniqueConstraint("user_id", "name"),)

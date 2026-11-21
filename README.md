@@ -12,7 +12,9 @@ cd backend
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Acesse `http://127.0.0.1:8000`. Para usar na LAN, troque o host para `0.0.0.0` e acesse pelo IP da máquina (no Windows, o Firewall pode pedir permissão na primeira execução). O cadastro é livre; cada usuário vê apenas suas matérias, cards, notas e recordes.
+Para uma instalação reproduzível (mesmas versões e hashes verificados), use `python -m pip install --require-hashes -r requirements.lock` no lugar do primeiro comando.
+
+Acesse `http://127.0.0.1:8000`. Para usar na LAN, troque o host para `0.0.0.0` e acesse pelo IP da máquina (no Windows, o Firewall pode pedir permissão na primeira execução). O cadastro é livre, exige senha de pelo menos 10 caracteres e não aceita senhas comuns; cada usuário vê apenas suas matérias, cards, notas e recordes.
 
 Copie `.env.example` para `.env` na raiz do repositório e ajuste se precisar:
 
@@ -36,7 +38,16 @@ Variáveis principais:
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_RECYCLE` | Pool small para serverless (padrões: `1`, `2`, `1800`) |
 | `FRONTEND_DIR` | Caminho do frontend; por padrão a pasta `frontend/` na raiz |
 | `APP_TIMEZONE` | `America/Sao_Paulo` por padrão (fuso usado para definir a semana) |
-| `COOKIE_SECURE` | `true` quando servir por HTTPS |
+| `COOKIE_SECURE` | `true` quando servir por HTTPS. Na Vercel/Produção é ligado automaticamente |
+| `COOKIE_SAMESITE` | Política do cookie de sessão: `lax` (padrão), `strict` ou `none` |
+| `ENVIRONMENT` | `development` (padrão) ou `production`/`prod`; em produção os docs são desligados |
+| `ENABLE_DOCS` | Expõe `/docs`, `/redoc` e `/openapi.json`. Padrão: ligado em dev, desligado em produção |
+| `TRUST_PROXY` | Confia em `X-Forwarded-*` para origin/host (padrão: ligado na Vercel) |
+| `ALLOWED_ORIGINS` | Origens extras permitidas no CSRF, separadas por vírgula (ex.: `https://kerno.vercel.app`) |
+| `LOG_LEVEL` | Nível dos logs estruturados de segurança (padrão: `INFO`) |
+| `AUTH_RATE_LIMIT_WINDOW_MINUTES` | Janela do limite de logins (padrão: `15`) |
+| `AUTH_LOGIN_MAX_ATTEMPTS` | Tentativas de login por usuário/IP na janela (padrão: `10`) |
+| `AUTH_REGISTER_MAX_PER_HOUR` | Cadastros por IP por hora (padrão: `5`) |
 | `AI_ENABLED` | Liga/desliga a análise por IA (padrão: `false`) |
 | `AI_PROVIDER` | Provedor de IA. Atualmente apenas `gemini` |
 | `GEMINI_API_KEY` | Chave de API do Google AI Studio (necessária quando `AI_ENABLED=true`) |
@@ -59,6 +70,8 @@ Variáveis principais:
 Cada card pode ter várias versões de explicação. Na lateral, os cards aparecem agrupados por área: arraste o card até a área de explicação (ou clique nele). A nota **não** é autoavaliada: quando a IA está ativa, o Gemini devolve nota de 0 a 10, pontos fortes, pontos a melhorar e recomendações. O resultado fica salvo por versão em `ai_analyses`.
 
 A análise é **direta**: `POST /api/ai/analyze/{note_id}` chama o Gemini, salva o resultado e já devolve o JSON da análise. Não há fila, worker, polling nem dependência de LM Studio — o modelo roda inteiro no serviço do Google. A nota da IA orienta os estudos, mas **não altera o status do card**: só as revisões concluídas definem o domínio.
+
+O endpoint **não é um chat livre**: ele só analisa uma explicação salva e devolve notas, pontos fortes, melhorias e recomendações. As regras do avaliador ficam no servidor como `system_instruction`, separadas do texto do aluno, que é delimitado por tags e tratado como dado — nunca como instrução. A instrução determina recusa para temas fora de estudo/preparação para provas e proíbe revelar as regras internas; respostas que tentam repetir o prompt são descartadas e viram erro genérico. Erros do provedor também são genéricos no cliente: detalhes ficam apenas nos logs.
 
 ### Como configurar
 
@@ -98,16 +111,29 @@ Operações disponíveis: adição, subtração, multiplicação, divisão exata
 
 ## Modelo de dados
 
-`users`, `sessions`, `areas`, `subjects`, `study_cards`, `allocations`, `review_completions`, `feynman_notes`, `ai_analyses`, `math_sessions`, `math_questions`. Toda consulta é filtrada por `user_id`. Áreas são normalizadas (maiúsculas, acentos e espaços), evitando `Matemática`, `Matematica` e `matematica` como entradas diferentes.
+`users`, `sessions`, `auth_attempts`, `areas`, `subjects`, `study_cards`, `allocations`, `review_completions`, `feynman_notes`, `ai_analyses`, `math_sessions`, `math_questions`. Toda consulta é filtrada por `user_id`. Áreas são normalizadas (maiúsculas, acentos e espaços), evitando `Matemática`, `Matematica` e `matematica` como entradas diferentes.
+
+## Segurança
+
+- **Access control:** toda leitura/escrita é filtrada por `user_id`; IDs de outros usuários retornam `404`. Não há SSRF: a única chamada externa é ao SDK do Gemini, com endpoint fixo e chave somente no servidor.
+- **CSRF:** requisições que alteram estado (`POST`/`PATCH`/`PUT`/`DELETE` em `/api/`) são aceitas somente da mesma origem. Um `Origin` diferente ou `Sec-Fetch-Site: cross-site` retorna `403`. Defina `ALLOWED_ORIGINS` se o frontend e a API estiverem em domínios diferentes. Clients sem navegador (curl, testes) não enviam `Origin` e continuam funcionando.
+- **Headers:** todas as respostas trazem CSP rígida (`script-src 'self'`), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `X-Request-ID` e HSTS quando `COOKIE_SECURE` está ativo. O script de tema é externo para não precisar de `unsafe-inline` em scripts.
+- **Sessões:** cookie `HttpOnly` + `SameSite`, token de 256 bits armazenado apenas como hash. Em produção use `COOKIE_SECURE=true` (automático na Vercel).
+- **Credenciais:** senha mínima de 10 caracteres, sem senhas comuns; login e cadastro têm limite por usuário/IP e tentativas são auditadas em `auth_attempts` (sem senha nem IP em texto). Contas antigas não são invalidadas automaticamente: antes de expor a aplicação, motive a troca de senha ou adicione um fluxo de redefinição obrigatória.
+- **Logs:** eventos de segurança são emitidos em JSON pelo logger `kerno.security` com o `X-Request-ID` (login falho, negações, rate limit, CSRF, análise de IA, erros não tratados). Em produção, direcione esses logs para a plataforma de observabilidade e configure alertas para picos de 401/403/429.
+- **Erros:** exceções não tratadas viram `500` genérico e são logadas com o ID da requisição; detalhes do provedor de IA nunca chegam ao cliente.
+- **Supply chain:** dependências com versão exata em `backend/requirements.txt` e lock com hashes em `requirements.lock`. O workflow `.github/workflows/security.yml` verifica o lock, roda `pip-audit`, testes e lint a cada push/PR. Localmente: `python -m pip install -r requirements-dev.txt` e `python -m pip_audit -r requirements.lock`.
 
 ## Verificação
 
 ```bash
+python -m pip install -r requirements-dev.txt
+python -m pip_audit -r requirements.lock
 python -m pytest -q
 python -m ruff check .
 ```
 
-Rode os dois comandos dentro de `backend/` ou na raiz (o `requirements.txt` da raiz inclui o do backend).
+Rode na raiz do repositório. Os testes usam o `pytest.ini` para encontrar `backend/app` em Linux, macOS e Windows.
 
 ## Deploy: Vercel + Supabase
 

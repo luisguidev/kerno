@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlmodel import Session as DBSession
 from sqlmodel import select
@@ -11,7 +11,8 @@ from ..database import get_session
 from ..models import AIAnalysis, FeynmanNote, StudyCard, Subject, User
 from ..routes.cards import owned_card
 from ..schemas import AnalysisResult, NoteCreate, NoteOut
-from ..services.ai import AIAnalysisError, get_provider
+from ..security import security_log
+from ..services.ai import AIAnalysisError, clean_fragment, get_provider, looks_like_prompt_leak
 from ..timeutil import utcnow
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -68,29 +69,36 @@ def create_note(
     db: DBSession = Depends(get_session),
 ):
     card = owned_card(db, user.id, card_id)
-    note = FeynmanNote(
-        user_id=user.id, card_id=card.id, content=payload.content.strip()
-    )
+    content = clean_fragment(payload.content)
+    if not content:
+        raise HTTPException(status_code=422, detail="A explicação não pode ficar vazia")
+    note = FeynmanNote(user_id=user.id, card_id=card.id, content=content)
     db.add(note)
     db.commit()
     db.refresh(note)
+    security_log("note.created", user_id=user.id, card_id=card.id)
     return note_payload(db, note)
 
 
 @router.post("/analyze/{note_id}", response_model=AnalysisResult)
 def analyze_note(
     note_id: int,
+    request: Request,
     user: User = Depends(require_ai_user),
     db: DBSession = Depends(get_session),
 ):
     note = db.get(FeynmanNote, note_id)
     if not note or note.user_id != user.id:
+        security_log("ai.analyze.denied", request=request, reason="note_not_owned")
         raise HTTPException(status_code=404, detail="Nota não encontrada")
 
     card = db.get(StudyCard, note.card_id)
     subject = db.get(Subject, card.subject_id) if card else None
-    if not card or not subject:
+    if not card or card.user_id != user.id or not subject or subject.user_id != user.id:
+        security_log("ai.analyze.denied", request=request, reason="card_not_owned")
         raise HTTPException(status_code=404, detail="Card da nota não encontrado")
+    if not clean_fragment(note.content):
+        raise HTTPException(status_code=422, detail="A explicação está vazia")
 
     # O limite usa as análises já concluídas, sem depender de tabela de jobs.
     since = utcnow() - timedelta(hours=1)
@@ -100,14 +108,26 @@ def analyze_note(
         .where(AIAnalysis.user_id == user.id, AIAnalysis.created_at >= since)
     ).one()
     if recent >= AI_RATE_LIMIT_PER_HOUR:
+        security_log("ai.rate_limited", request=request, user_id=user.id)
         raise HTTPException(status_code=429, detail="Limite de análises por hora atingido")
 
     try:
         result = get_provider().analyze(
             title=card.title, subject=subject.name, content=note.content
         )
+        if looks_like_prompt_leak(result):
+            security_log("ai.prompt_leak_detected", request=request, user_id=user.id)
+            raise AIAnalysisError(
+                "Não foi possível concluir a análise com a IA.", 502
+            )
     except AIAnalysisError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        security_log("ai.analyze.failed", request=request, status=exc.status_code)
+        detail = (
+            str(exc)
+            if exc.status_code == 429
+            else "Não foi possível concluir a análise com a IA."
+        )
+        raise HTTPException(status_code=exc.status_code, detail=detail) from exc
 
     db.add(
         AIAnalysis(
@@ -121,4 +141,5 @@ def analyze_note(
         )
     )
     db.commit()
+    security_log("ai.analyze.success", request=request, user_id=user.id, note_id=note.id)
     return result

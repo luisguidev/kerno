@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -10,7 +11,9 @@ FRONTEND_DIR = (
     Path(_front_end_override).expanduser()
     if _front_end_override
     else Path(__file__).resolve().parents[2] / "frontend"
-)
+).resolve()
+if not FRONTEND_DIR.is_dir():
+    raise RuntimeError(f"FRONTEND_DIR inválido: {FRONTEND_DIR}")
 
 # `.as_posix()` mantém a URL válida tanto em Linux quanto em Windows (barras "/").
 DEFAULT_DATABASE_URL = f"sqlite:///{ (BASE_DIR / 'data' / 'study.db').as_posix() }"
@@ -20,6 +23,15 @@ DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "1"))
 DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "2"))
 DB_POOL_RECYCLE = int(os.getenv("DB_POOL_RECYCLE", "1800"))
 VERCEL = os.getenv("VERCEL", "").lower() in {"1", "true", "yes"}
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+IS_PRODUCTION = VERCEL or ENVIRONMENT in {"production", "prod"}
+ENABLE_DOCS = os.getenv(
+    "ENABLE_DOCS", "false" if IS_PRODUCTION else "true"
+).lower() in {"1", "true", "yes"}
+TRUST_PROXY = os.getenv(
+    "TRUST_PROXY", "true" if VERCEL else "false"
+).lower() in {"1", "true", "yes"}
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 
 def normalize_database_url(value: str, sslmode: str = DB_SSLMODE) -> str:
@@ -50,8 +62,35 @@ DATABASE_URL = normalize_database_url(os.getenv("DATABASE_URL") or DEFAULT_DATAB
 
 APP_TIMEZONE = os.getenv("APP_TIMEZONE", "America/Sao_Paulo")
 SESSION_MAX_AGE_DAYS = int(os.getenv("SESSION_MAX_AGE_DAYS", "7"))
-COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() in {"1", "true", "yes"}
+COOKIE_SECURE = IS_PRODUCTION or os.getenv("COOKIE_SECURE", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+}
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax").strip().lower()
+if COOKIE_SAMESITE not in {"lax", "strict", "none"}:
+    raise RuntimeError(f"COOKIE_SAMESITE inválido: {COOKIE_SAMESITE}")
+if COOKIE_SAMESITE == "none" and not COOKIE_SECURE:
+    raise RuntimeError("COOKIE_SAMESITE=none exige COOKIE_SECURE=true")
 COOKIE_NAME = os.getenv("COOKIE_NAME", "kerno_session")
+
+
+def normalize_origin(value: str) -> str:
+    parsed = urlparse(value)
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}"
+    return value.rstrip("/")
+
+
+ALLOWED_ORIGINS = [
+    normalize_origin(value.strip())
+    for value in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if value.strip()
+]
+
+AUTH_RATE_LIMIT_WINDOW_MINUTES = int(os.getenv("AUTH_RATE_LIMIT_WINDOW_MINUTES", "15"))
+AUTH_LOGIN_MAX_ATTEMPTS = int(os.getenv("AUTH_LOGIN_MAX_ATTEMPTS", "10"))
+AUTH_REGISTER_MAX_PER_HOUR = int(os.getenv("AUTH_REGISTER_MAX_PER_HOUR", "5"))
 
 AI_ENABLED = os.getenv("AI_ENABLED", "false").lower() in {"1", "true", "yes"}
 AI_PROVIDER = os.getenv("AI_PROVIDER", "gemini").lower()

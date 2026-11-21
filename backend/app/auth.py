@@ -1,23 +1,29 @@
 import hashlib
 import hmac
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlmodel import Session as DBSession
-from sqlmodel import select
+from sqlmodel import or_, select
 
 from .config import (
     AI_ENABLED,
+    AUTH_LOGIN_MAX_ATTEMPTS,
+    AUTH_RATE_LIMIT_WINDOW_MINUTES,
+    AUTH_REGISTER_MAX_PER_HOUR,
     COOKIE_NAME,
+    COOKIE_SAMESITE,
     COOKIE_SECURE,
     DEFAULT_SUBJECTS,
     SESSION_MAX_AGE_DAYS,
 )
 from .database import get_session
+from .models import AuthAttempt
 from .models import Session as SessionModel
 from .models import Subject, User
+from .security import client_ip_hash, security_log
 from .schemas import UserLogin, UserOut, UserRegister
 from .timeutil import utcnow
 
@@ -51,7 +57,7 @@ def set_cookie(response: Response, token: str) -> None:
         value=token,
         max_age=SESSION_MAX_AGE_DAYS * 86400,
         httponly=True,
-        samesite="lax",
+        samesite=COOKIE_SAMESITE,
         secure=COOKIE_SECURE,
         path="/",
     )
@@ -80,14 +86,70 @@ def require_ai_user(user: User = Depends(current_user)) -> User:
     return user
 
 
+def _attempts_since(
+    db: DBSession,
+    kind: str,
+    since: datetime,
+    username: str,
+    ip_hash: str,
+    failed_only: bool = False,
+) -> list[AuthAttempt]:
+    conditions = [
+        AuthAttempt.kind == kind,
+        AuthAttempt.created_at >= since,
+        or_(AuthAttempt.username == username, AuthAttempt.ip_hash == ip_hash),
+    ]
+    if failed_only:
+        conditions.append(AuthAttempt.success.is_(False))
+    return list(db.exec(select(AuthAttempt).where(*conditions)).all())
+
+
+def enforce_auth_limit(
+    db: DBSession,
+    kind: str,
+    username: str,
+    ip_hash: str,
+    limit: int,
+    minutes: int,
+    failed_only: bool = False,
+) -> None:
+    if limit <= 0:
+        return
+    since = utcnow() - timedelta(minutes=minutes)
+    if len(_attempts_since(db, kind, since, username, ip_hash, failed_only)) >= limit:
+        security_log("auth.rate_limited", username=username, kind=kind)
+        raise HTTPException(
+            status_code=429, detail="Muitas tentativas. Tente novamente em instantes"
+        )
+
+
+def record_attempt(
+    db: DBSession, kind: str, username: str, ip_hash: str, success: bool
+) -> None:
+    db.add(AuthAttempt(kind=kind, username=username, ip_hash=ip_hash, success=success))
+    db.commit()
+
+
 @router.post("/register", response_model=UserOut)
-def register(payload: UserRegister, response: Response, db: DBSession = Depends(get_session)):
+def register(
+    payload: UserRegister,
+    response: Response,
+    request: Request,
+    db: DBSession = Depends(get_session),
+):
     username = payload.username.strip().lower()
     email = (payload.email or "").strip().lower() or None
+    ip_hash = client_ip_hash(request)
+    enforce_auth_limit(
+        db, "register", username, ip_hash, AUTH_REGISTER_MAX_PER_HOUR, 60
+    )
     existing = db.exec(
         select(User).where((User.username == username) | (User.email == email))
     ).first()
     if existing:
+        security_log(
+            "auth.register.denied", request=request, username=username, reason="duplicate"
+        )
         raise HTTPException(status_code=409, detail="Usuário ou e-mail já cadastrado")
 
     salt = secrets.token_hex(16)
@@ -112,19 +174,40 @@ def register(payload: UserRegister, response: Response, db: DBSession = Depends(
         )
     token = create_session(db, user)
     set_cookie(response, token)
+    record_attempt(db, "register", username, ip_hash, True)
+    security_log("auth.register.success", request=request, username=username)
     return user
 
 
 @router.post("/login", response_model=UserOut)
-def login(payload: UserLogin, response: Response, db: DBSession = Depends(get_session)):
+def login(
+    payload: UserLogin,
+    response: Response,
+    request: Request,
+    db: DBSession = Depends(get_session),
+):
     username = payload.username.strip().lower()
+    ip_hash = client_ip_hash(request)
+    enforce_auth_limit(
+        db,
+        "login",
+        username,
+        ip_hash,
+        AUTH_LOGIN_MAX_ATTEMPTS,
+        AUTH_RATE_LIMIT_WINDOW_MINUTES,
+        failed_only=True,
+    )
     user = db.exec(select(User).where(User.username == username)).first()
     if not user or not hmac.compare_digest(
         user.password_hash, hash_password(payload.password, user.password_salt)
     ):
+        record_attempt(db, "login", username, ip_hash, False)
+        security_log("auth.login.failed", request=request, username=username)
         raise HTTPException(status_code=401, detail="Usuário ou senha inválidos")
     token = create_session(db, user)
     set_cookie(response, token)
+    record_attempt(db, "login", username, ip_hash, True)
+    security_log("auth.login.success", request=request, username=username)
     return user
 
 
@@ -140,8 +223,10 @@ def logout(request: Request, response: Response, db: DBSession = Depends(get_ses
         COOKIE_NAME,
         path="/",
         secure=COOKIE_SECURE,
-        samesite="lax",
+        samesite=COOKIE_SAMESITE,
+        httponly=True,
     )
+    security_log("auth.logout", request=request)
     return {"ok": True}
 
 
