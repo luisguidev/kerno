@@ -6,7 +6,6 @@ from ..auth import current_user
 from ..database import get_session
 from ..models import (
     AIAnalysis,
-    AIJob,
     Allocation,
     FeynmanNote,
     ReviewCompletion,
@@ -158,8 +157,6 @@ def delete_card(
             select(AIAnalysis).where(AIAnalysis.note_id == note_id)
         ).all():
             db.delete(analysis)
-        for job in db.exec(select(AIJob).where(AIJob.note_id == note_id)).all():
-            db.delete(job)
 
     for allocation_id in allocation_ids:
         for completion in db.exec(

@@ -4,6 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kerno · Dashboard</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("kerno-theme");
+        var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="/static/css/variables.css">
   <link rel="stylesheet" href="/static/css/reset.css">
   <link rel="stylesheet" href="/static/css/style.css">
@@ -18,56 +29,60 @@
       <a href="math.html">Cálculo</a>
     </nav>
     <div class="user-area">
+      <button class="btn btn-small theme-toggle" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">☾</button>
       <span id="user-label"></span>
       <button class="btn btn-small" type="button" data-logout>Sair</button>
     </div>
   </header>
   <main>
-    <h1 class="page-title">Seu plano de estudos</h1>
-    <p class="page-subtitle">A semana atual e a próxima ficam sempre à vista. Monte sua rotina arrastando cards do backlog para cada dia — e traga qualquer card de volta quando o plano mudar.</p>
+    <div class="page-intro">
+      <p class="eyebrow">Planejamento semanal</p>
+      <h1 class="page-title">Seu plano de estudos</h1>
+      <p class="page-subtitle">
+        Pense nesta página como a sua agenda de estudos. A grade mostra uma semana de segunda a
+        domingo: você traz os tópicos do backlog lateral e os coloca nos dias em que pretende
+        estudá-los. Use as setas e o botão &ldquo;Hoje&rdquo; no cabeçalho da grade para avançar
+        ou voltar de sete em sete dias. Três semanas depois, o mesmo tópico reaparece como revisão
+        no dia correspondente &mdash; se você alocar &ldquo;Derivadas&rdquo; na terça-feira, ela
+        volta como revisão na terça-feira de três semanas depois. A edição só acontece na semana
+        atual, para que o histórico continue fiel ao que você realmente fez.
+      </p>
+    </div>
 
     <div class="workspace">
       <aside class="side-panel" id="backlog-panel">
         <h2>Backlog de cards</h2>
-        <p class="muted">Tópicos que ainda não entraram na rotina. Arraste para um dia para planejar ou solte aqui para guardar.</p>
+        <p class="muted">
+          Aqui ficam os tópicos que ainda não entraram na rotina. Use a busca ou filtre por área
+          para encontrar um card; arraste-o até um dia da grade para planejá-lo. Para desfazer,
+          arraste o card da grade de volta para cá.
+        </p>
+        <input id="backlog-search" class="backlog-search" type="search" placeholder="Buscar tópico ou matéria" aria-label="Buscar cards no backlog">
+        <div id="backlog-filters" class="filter-row" role="group" aria-label="Filtrar backlog por área"></div>
+        <div id="backlog-notice"></div>
         <div id="backlog-groups"></div>
       </aside>
-      <div>
-        <div class="toolbar">
-          <div class="toolbar-group">
-            <button class="btn" id="prev-week" type="button">&larr; Explorar semana anterior</button>
-            <button class="btn" id="this-week" type="button">Voltar ao hoje</button>
-            <button class="btn" id="next-week" type="button">Explorar próxima &rarr;</button>
+
+      <section class="card focus-panel">
+        <header class="focus-header">
+          <div>
+            <p class="eyebrow" id="focus-kicker">Semana em foco</p>
+            <h2 id="focus-title">Carregando semana...</h2>
+            <p class="muted" id="focus-dates"></p>
           </div>
-          <div class="toolbar-group">
-            <strong id="week-label"></strong>
+          <div class="focus-nav">
             <span class="tag" id="week-state"></span>
+            <div class="toolbar-group">
+              <button class="btn nav-arrow" id="prev-week" type="button" aria-label="Semana anterior">&larr;</button>
+              <button class="btn" id="this-week" type="button">Hoje</button>
+              <button class="btn nav-arrow" id="next-week" type="button" aria-label="Próxima semana">&rarr;</button>
+            </div>
           </div>
-        </div>
-
-        <div class="week-panels">
-          <section class="card week-panel">
-            <header><h2>Semana atual</h2><span class="muted" id="label-current"></span></header>
-            <div id="stats-current" class="stats-row"></div>
-            <div id="grid-current" class="week-grid"></div>
-            <p class="muted" id="notice-current" style="margin-top:12px"></p>
-          </section>
-
-          <section class="card week-panel">
-            <header><h2>Próxima semana</h2><span class="muted" id="label-next"></span></header>
-            <div id="stats-next" class="stats-row"></div>
-            <div id="grid-next" class="week-grid"></div>
-            <p class="muted" id="notice-next" style="margin-top:12px"></p>
-          </section>
-
-          <section class="card week-panel hidden" id="extra-panel">
-            <header><h2>Semana explorada</h2><span class="muted" id="label-extra"></span></header>
-            <div id="stats-extra" class="stats-row"></div>
-            <div id="grid-extra" class="week-grid"></div>
-            <p class="muted" id="notice-extra" style="margin-top:12px"></p>
-          </section>
-        </div>
-      </div>
+        </header>
+        <div id="stats-focus" class="stats-row"></div>
+        <div id="grid-focus" class="week-grid"></div>
+        <p class="muted focus-note" id="notice-focus"></p>
+      </section>
     </div>
   </main>
   <div id="toast-root"></div>

@@ -117,30 +117,11 @@ class NoteOut(BaseModel):
     analysis: Optional[dict] = None
 
 
-class JobOut(BaseModel):
-    id: str
-    status: str
-    result: Optional[dict] = None
-    error: Optional[str] = None
-
-
 class AnalysisResult(BaseModel):
     score: float = Field(ge=0, le=10)
     strengths: str = Field(max_length=4000)
     improvements: str = Field(max_length=4000)
     recommendations: str = Field(max_length=4000)
-
-
-class WorkerClaimOut(BaseModel):
-    job_id: Optional[str] = None
-    title: Optional[str] = None
-    subject: Optional[str] = None
-    content: Optional[str] = None
-
-
-class WorkerFailIn(BaseModel):
-    error: str = Field(min_length=1, max_length=1000)
-    requeue: bool = True
 
 
 class MathStart(BaseModel):

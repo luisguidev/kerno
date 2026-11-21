@@ -39,53 +39,18 @@ async function loadNotes() {
   }
 }
 
-async function pollJob(jobId, button) {
-  button.disabled = true;
-  button.textContent = "Analisando...";
-  const startedAt = Date.now();
-  let waitingNotified = false;
-  while (true) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    try {
-      const job = await api(`/api/ai/jobs/${jobId}`);
-      if (job.status === "done") {
-        toast("Análise concluída", "success");
-        await loadNotes();
-        return;
-      }
-      if (job.status === "error") {
-        button.disabled = false;
-        button.textContent = "Analisar com IA";
-        toast(job.error || "Falha na análise", "error");
-        await loadNotes();
-        return;
-      }
-      if (job.status === "pending") {
-        button.textContent = "Aguardando PC local...";
-        if (!waitingNotified && Date.now() - startedAt > 10000) {
-          toast("Aguardando o PC local com LM Studio...", "");
-          waitingNotified = true;
-        }
-      } else {
-        button.textContent = "Analisando...";
-      }
-    } catch (error) {
-      button.disabled = false;
-      button.textContent = "Analisar com IA";
-      toast(error.message, "error");
-      await loadNotes();
-      return;
-    }
-  }
-}
-
 document.getElementById("versions").addEventListener("click", async (event) => {
   const button = event.target.closest("[data-note]");
   if (!button) return;
+  button.disabled = true;
+  button.textContent = "Analisando...";
   try {
-    const job = await api(`/api/ai/analyze/${button.dataset.note}`, { method: "POST" });
-    await pollJob(job.id, button);
+    await api(`/api/ai/analyze/${button.dataset.note}`, { method: "POST" });
+    toast("Análise concluída", "success");
+    await loadNotes();
   } catch (error) {
+    button.disabled = false;
+    button.textContent = "Analisar com IA";
     toast(error.message, "error");
   }
 });

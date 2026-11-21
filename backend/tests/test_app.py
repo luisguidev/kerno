@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,11 +11,11 @@ from app import auth as auth_module
 from app import config as config_module
 from app.database import get_session
 from app.main import app
-from app.models import AIAnalysis, AIJob, Allocation, StudyCard, User
+from app.models import AIAnalysis, Allocation, StudyCard, User
 from app.routes import feynman as feynman_module
 from app.schemas import AnalysisResult
 from app.services.math_generator import OPERATIONS, generate_question, generate_questions
-from app.timeutil import current_week_start, utcnow
+from app.timeutil import current_week_start
 
 
 @pytest.fixture
@@ -300,107 +301,51 @@ def enable_ai_for(engine, username):
         db.commit()
 
 
-def prepare_worker_test(client, engine, monkeypatch, username):
+def test_gemini_analysis_is_persisted(client, engine, monkeypatch):
     monkeypatch.setattr(auth_module, "AI_ENABLED", True)
-    monkeypatch.setattr(feynman_module, "AI_MODE", "worker")
-    monkeypatch.setattr(feynman_module, "AI_WORKER_TOKEN", "worker-token")
-    register(client, username)
-    enable_ai_for(engine, username)
+    monkeypatch.setattr(feynman_module, "AI_AUTO_MASTERY", True)
+    monkeypatch.setattr(feynman_module, "AI_MASTERY_THRESHOLD", 8)
+    register(client, "aluno_ia")
+    enable_ai_for(engine, "aluno_ia")
     card = create_card(client)
     note = client.post(
         f"/api/cards/{card['id']}/notes", json={"content": "Explicação simples"}
     ).json()
-    return card, note
 
+    class FakeProvider:
+        def analyze(self, title, subject, content):
+            assert title == card["title"]
+            assert content == "Explicação simples"
+            return AnalysisResult(
+                score=9,
+                strengths="Clareza",
+                improvements="Exemplo",
+                recommendations="Praticar",
+            )
 
-def test_worker_claim_result_and_mastery(client, engine, monkeypatch):
-    card, note = prepare_worker_test(client, engine, monkeypatch, "aluno_worker")
-    monkeypatch.setattr(feynman_module, "AI_AUTO_MASTERY", True)
-    monkeypatch.setattr(feynman_module, "AI_MASTERY_THRESHOLD", 8)
-    headers = {"Authorization": "Bearer worker-token"}
+    monkeypatch.setattr(feynman_module, "get_provider", lambda: FakeProvider())
+    response = client.post(f"/api/ai/analyze/{note['id']}")
+    assert response.status_code == 200, response.text
+    assert response.json()["score"] == 9
 
-    analyzed = client.post(f"/api/ai/analyze/{note['id']}")
-    assert analyzed.status_code == 202, analyzed.text
-    job_id = analyzed.json()["id"]
-    assert analyzed.json()["status"] == "pending"
-
-    assert client.get("/api/ai/worker/claim").status_code == 401
-    card_detail = next(
-        item for item in client.get("/api/cards").json() if item["id"] == card["id"]
-    )
-    claim = client.get("/api/ai/worker/claim", headers=headers).json()
-    assert claim["job_id"] == job_id
-    assert claim["title"] == card["title"]
-    assert claim["subject"] == card_detail["subject"]["name"]
-    assert claim["content"] == "Explicação simples"
-    assert client.get("/api/ai/worker/claim", headers=headers).json()["job_id"] is None
-
-    with Session(engine) as db:
-        job = db.get(AIJob, job_id)
-        assert job.attempts == 1
-        job.lease_until = utcnow() - timedelta(minutes=1)
-        db.add(job)
-        db.commit()
-
-    reclaimed = client.get("/api/ai/worker/claim", headers=headers).json()
-    assert reclaimed["job_id"] == job_id
-    with Session(engine) as db:
-        assert db.get(AIJob, job_id).attempts == 2
-
-    result = {
-        "score": 9,
-        "strengths": "Clareza",
-        "improvements": "Exemplo",
-        "recommendations": "Praticar",
-    }
-    submitted = client.post(f"/api/ai/worker/{job_id}/result", headers=headers, json=result)
-    assert submitted.status_code == 200, submitted.text
-    assert submitted.json()["status"] == "done"
-
-    status = client.get(f"/api/ai/jobs/{job_id}").json()
-    assert status["status"] == "done"
-    assert status["result"]["score"] == 9
     with Session(engine) as db:
         analysis = db.exec(
             select(AIAnalysis).where(AIAnalysis.note_id == note["id"])
         ).first()
+        assert analysis is not None
         assert analysis.score == 9
+        assert analysis.model == feynman_module.GEMINI_MODEL
         assert db.get(StudyCard, card["id"]).status == "mastered"
 
 
-def test_worker_fail_requeues_or_marks_error(client, engine, monkeypatch):
-    _, note = prepare_worker_test(client, engine, monkeypatch, "aluno_worker_fail")
-    headers = {"Authorization": "Bearer worker-token"}
-    job_id = client.post(f"/api/ai/analyze/{note['id']}").json()["id"]
-
-    assert client.get("/api/ai/worker/claim", headers=headers).json()["job_id"] == job_id
-    requeued = client.post(
-        f"/api/ai/worker/{job_id}/fail",
-        headers=headers,
-        json={"error": "LM Studio fora do ar", "requeue": True},
-    )
-    assert requeued.json()["status"] == "pending"
-    assert client.get("/api/ai/worker/claim", headers=headers).json()["job_id"] == job_id
-
-    failed = client.post(
-        f"/api/ai/worker/{job_id}/fail",
-        headers=headers,
-        json={"error": "JSON inválido", "requeue": False},
-    )
-    assert failed.json()["status"] == "error"
-    assert client.get(f"/api/ai/jobs/{job_id}").json()["error"] == "JSON inválido"
-    assert client.get("/api/ai/worker/claim", headers=headers).json()["job_id"] is None
-
-
-def test_local_mode_still_runs_provider(client, engine, monkeypatch):
+def test_ai_rate_limit_uses_saved_analyses(client, engine, monkeypatch):
     monkeypatch.setattr(auth_module, "AI_ENABLED", True)
-    monkeypatch.setattr(feynman_module, "AI_MODE", "local")
-    monkeypatch.setattr(feynman_module, "engine", engine)
-    register(client, "aluno_local")
-    enable_ai_for(engine, "aluno_local")
+    monkeypatch.setattr(feynman_module, "AI_RATE_LIMIT_PER_HOUR", 1)
+    register(client, "aluno_limite")
+    enable_ai_for(engine, "aluno_limite")
     card = create_card(client)
     note = client.post(
-        f"/api/cards/{card['id']}/notes", json={"content": "Explicação local"}
+        f"/api/cards/{card['id']}/notes", json={"content": "Explicação simples"}
     ).json()
 
     class FakeProvider:
@@ -413,10 +358,44 @@ def test_local_mode_still_runs_provider(client, engine, monkeypatch):
             )
 
     monkeypatch.setattr(feynman_module, "get_provider", lambda: FakeProvider())
-    job_id = client.post(f"/api/ai/analyze/{note['id']}").json()["id"]
-    status = client.get(f"/api/ai/jobs/{job_id}").json()
-    assert status["status"] == "done"
-    assert status["result"]["score"] == 7
+    assert client.post(f"/api/ai/analyze/{note['id']}").status_code == 200
+    limited = client.post(f"/api/ai/analyze/{note['id']}")
+    assert limited.status_code == 429
+
+
+def test_gemini_provider_uses_structured_output(monkeypatch):
+    from app.services import ai as ai_service
+
+    captured = {}
+
+    class FakeModels:
+        def generate_content(self, *, model, contents, config):
+            captured.update(model=model, contents=contents, config=config)
+            return SimpleNamespace(
+                parsed=AnalysisResult(
+                    score=9.5,
+                    strengths="Clareza",
+                    improvements="Exemplo",
+                    recommendations="Praticar",
+                )
+            )
+
+    class FakeClient:
+        def __init__(self, *, api_key):
+            captured["api_key"] = api_key
+            self.models = FakeModels()
+
+    monkeypatch.setattr(ai_service, "GEMINI_API_KEY", "chave-teste")
+    monkeypatch.setattr(ai_service, "GEMINI_MODEL", "gemini-2.5-flash")
+    monkeypatch.setattr(ai_service.genai, "Client", FakeClient)
+
+    result = ai_service.GeminiProvider().analyze("Título", "Matemática", "Explicação")
+    assert result.score == 9.5
+    assert captured["api_key"] == "chave-teste"
+    assert captured["model"] == "gemini-2.5-flash"
+    assert "Título" in captured["contents"]
+    assert captured["config"].response_mime_type == "application/json"
+    assert captured["config"].response_schema is AnalysisResult
 
 
 def test_database_url_normalization():

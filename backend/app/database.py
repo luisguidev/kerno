@@ -1,6 +1,5 @@
 from pathlib import Path
 
-from sqlalchemy import inspect
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from .config import (
@@ -9,7 +8,7 @@ from .config import (
     DB_POOL_RECYCLE,
     DB_POOL_SIZE,
 )
-from .models import AIJob, Subject
+from .models import Subject
 from .services.areas import resolve_area_name
 
 is_sqlite = DATABASE_URL.startswith("sqlite")
@@ -36,23 +35,8 @@ else:
     )
 
 
-def ensure_ai_job_columns() -> None:
-    columns = {column["name"] for column in inspect(engine).get_columns(AIJob.__tablename__)}
-    statements = []
-    lease_type = "DATETIME" if is_sqlite else "TIMESTAMPTZ"
-    if "lease_until" not in columns:
-        statements.append(f"ALTER TABLE ai_jobs ADD COLUMN lease_until {lease_type}")
-    if "attempts" not in columns:
-        statements.append("ALTER TABLE ai_jobs ADD COLUMN attempts INTEGER DEFAULT 0")
-    if statements:
-        with engine.begin() as connection:
-            for statement in statements:
-                connection.exec_driver_sql(statement)
-
-
 def create_db_and_tables() -> None:
     SQLModel.metadata.create_all(engine)
-    ensure_ai_job_columns()
     with Session(engine) as session:
         pairs = session.exec(select(Subject.user_id, Subject.area)).all()
         for user_id, area in pairs:

@@ -12,7 +12,8 @@ FRONTEND_DIR = (
     else Path(__file__).resolve().parents[2] / "frontend"
 )
 
-DEFAULT_DATABASE_URL = f"sqlite:///{BASE_DIR / 'data' / 'study.db'}"
+# `.as_posix()` mantém a URL válida tanto em Linux quanto em Windows (barras "/").
+DEFAULT_DATABASE_URL = f"sqlite:///{ (BASE_DIR / 'data' / 'study.db').as_posix() }"
 DB_SETUP_ON_STARTUP = os.getenv("DB_SETUP_ON_STARTUP", "auto").strip().lower()
 DB_SSLMODE = os.getenv("DB_SSLMODE", "require")
 DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "1"))
@@ -53,14 +54,9 @@ COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() in {"1", "true", "ye
 COOKIE_NAME = os.getenv("COOKIE_NAME", "kerno_session")
 
 AI_ENABLED = os.getenv("AI_ENABLED", "false").lower() in {"1", "true", "yes"}
-AI_MODE = os.getenv("AI_MODE", "local").lower()
-LM_STUDIO_BASE_URL = os.getenv("LM_STUDIO_BASE_URL", "http://127.0.0.1:1234/v1")
-AI_MODEL = os.getenv("AI_MODEL", "local-model")
-AI_RELAY_URL = os.getenv("AI_RELAY_URL", "")
-AI_RELAY_TOKEN = os.getenv("AI_RELAY_TOKEN", "")
-AI_WORKER_TOKEN = os.getenv("AI_WORKER_TOKEN", "")
-AI_WORKER_POLL_SECONDS = float(os.getenv("AI_WORKER_POLL_SECONDS", "3"))
-AI_CLAIM_LEASE_MINUTES = int(os.getenv("AI_CLAIM_LEASE_MINUTES", "10"))
+AI_PROVIDER = os.getenv("AI_PROVIDER", "gemini").lower()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "60"))
 AI_RATE_LIMIT_PER_HOUR = int(os.getenv("AI_RATE_LIMIT_PER_HOUR", "10"))
 AI_AUTO_MASTERY = os.getenv("AI_AUTO_MASTERY", "false").lower() in {"1", "true", "yes"}
@@ -68,8 +64,10 @@ AI_MASTERY_THRESHOLD = float(os.getenv("AI_MASTERY_THRESHOLD", "8"))
 
 if VERCEL and not os.getenv("DATABASE_URL"):
     raise RuntimeError("DATABASE_URL é obrigatório na Vercel")
-if VERCEL and AI_MODE == "worker" and not AI_WORKER_TOKEN:
-    raise RuntimeError("AI_WORKER_TOKEN é obrigatório na Vercel quando AI_MODE=worker")
+if AI_ENABLED and AI_PROVIDER != "gemini":
+    raise RuntimeError(f"Provedor de IA não suportado: {AI_PROVIDER}")
+if AI_ENABLED and not GEMINI_API_KEY:
+    raise RuntimeError("GEMINI_API_KEY é obrigatório quando AI_ENABLED=true")
 
 DEFAULT_SUBJECTS = [
     ("Matemática", "Matemática", "#3B82F6", 3),

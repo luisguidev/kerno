@@ -4,6 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kerno · Regra de Feynman</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("kerno-theme");
+        var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="/static/css/variables.css">
   <link rel="stylesheet" href="/static/css/reset.css">
   <link rel="stylesheet" href="/static/css/style.css">
@@ -18,18 +29,58 @@
       <a href="math.html">Cálculo</a>
     </nav>
     <div class="user-area">
+      <button class="btn btn-small theme-toggle" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">☾</button>
       <span id="user-label"></span>
       <button class="btn btn-small" type="button" data-logout>Sair</button>
     </div>
   </header>
   <main>
-    <h1 class="page-title">Regra de Feynman</h1>
-    <p class="page-subtitle">Aprenda ensinando: escolha um card e explique o tema com palavras simples, como se estivesse ajudando alguém que nunca viu o assunto. Onde você travar ou precisar de jargão, está o ponto que merece voltar ao card. Cada tentativa fica salva como uma nova versão.</p>
+    <div class="page-intro">
+      <p class="eyebrow">Aprenda ensinando</p>
+      <h1 class="page-title">Regra de Feynman</h1>
+      <p class="page-subtitle">
+        A ideia é simples e implacável: você só entendeu um assunto quando consegue explicá-lo
+        com palavras simples para alguém que nunca o viu. Escolha um card da lateral, escreva
+        como se estivesse conversando com um amigo do ensino fundamental e salve. Onde você
+        travar, onde precisar de um termo técnico ou onde a frase ficar confusa, está exatamente
+        o ponto que merece voltar ao material. Cada salvamento gera uma nova versão, então você
+        pode comparar a explicação de hoje com a de daqui a duas semanas e ver sua evolução.
+      </p>
+    </div>
 
-    <div class="workspace">
+    <section class="card help-card">
+      <p class="eyebrow">Como escrever</p>
+      <h2>Uma explicação em três movimentos</h2>
+      <div class="steps">
+        <div class="step"><strong>Diga o que é.</strong> Comece com a ideia central em uma frase, sem pressupor que a pessoa já conhece o vocabulário.</div>
+        <div class="step"><strong>Explique como funciona.</strong> Descreva o mecanismo com uma analogia ou um exemplo concreto do cotidiano.</div>
+        <div class="step"><strong>Mostre para que serve.</strong> Feche com uma situação real em que esse conhecimento aparece.</div>
+      </div>
+      <div class="example-dialog">
+        <div>
+          <strong>&times; Parece saber, mas não explica</strong>
+          <p>&ldquo;A área do retângulo é dada pelo produto da base pela altura, conforme a fórmula A = b · h.&rdquo; Isso repete o conceito sem mostrar por quê.</p>
+        </div>
+        <div>
+          <strong>&check; Entendeu de verdade</strong>
+          <p>&ldquo;Imagine um chão de ladrilhos quadrados. A base diz quantas fileiras existem e a altura, quantos ladrilhos em cada fileira. Multiplicar conta todos os quadradinhos de uma vez.&rdquo;</p>
+        </div>
+      </div>
+      <div class="callout">
+        Se a análise por IA estiver habilitada para o seu usuário, o botão &ldquo;Analisar com IA&rdquo;
+        envia a versão salva ao Gemini e devolve uma nota de 0 a 10 com pontos fortes, pontos a
+        melhorar e recomendações. O resultado fica guardado junto da versão, sem apagar nada.
+        A nota é um apoio &mdash; o objetivo é o processo de simplificar, não perseguir números.
+      </div>
+    </section>
+
+    <div class="workspace" style="margin-top:18px">
       <aside class="side-panel">
         <h2>Cards</h2>
-        <p class="muted">Arraste até a área de explicação ou clique para selecionar.</p>
+        <p class="muted">
+          Arraste um card até a área de explicação ou clique nele para selecionar. Use o filtro
+          para encontrar um tópico específico quando a lista ficar grande.
+        </p>
         <input id="card-filter" type="search" placeholder="Filtrar cards...">
         <div id="card-groups"></div>
       </aside>
@@ -42,8 +93,13 @@
           </div>
           <div style="height:14px"></div>
           <label for="explanation">Sua explicação</label>
-          <p class="muted" style="margin-bottom:8px">Comece pelo que é, depois por como funciona e finalize com um exemplo do seu dia a dia. Se não conseguir explicar sem termos técnicos, simplifique antes de salvar.</p>
-          <textarea id="explanation" placeholder="Explique de forma simples, sem jargões e com exemplos..."></textarea>
+          <p class="muted prose" style="margin-bottom:8px">
+            Escreva livremente, em linguagem cotidiana. Não é uma redação: vale mais uma analogia
+            boa do que três parágrafos de termos técnicos. Se você não conseguir explicar sem
+            jargão, simplifique antes de salvar &mdash; essa dificuldade é o conteúdo do seu
+            próximo estudo.
+          </p>
+          <textarea id="explanation" placeholder="Ex.: Imagine que a área é como cobrir o chão com ladrilhos..."></textarea>
           <div class="form-actions">
             <button class="btn btn-primary" id="save-note" type="button">Salvar versão</button>
           </div>
@@ -51,7 +107,12 @@
 
         <section class="card" style="margin-top:18px">
           <h2>Versões salvas</h2>
-          <div id="versions" class="list"></div>
+          <p class="muted prose" style="margin-top:4px">
+            Cada explicação fica registrada com data e, quando houver análise, com a nota e as
+            sugestões recebidas. Releia as versões antigas antes de uma prova: elas mostram quais
+            pontos você já conseguiu simplificar e quais ainda resistem.
+          </p>
+          <div id="versions" class="list" style="margin-top:16px"></div>
         </section>
       </div>
     </div>

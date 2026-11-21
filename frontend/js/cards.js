@@ -5,6 +5,8 @@ let subjects = [];
 let cards = [];
 let areas = [];
 let selectedSubjectId = null;
+let subjectArea = "all";
+let cardArea = "all";
 
 const colorPalette = [
   "#3B82F6", "#6366F1", "#8B5CF6", "#A855F7", "#EC4899", "#EF4444",
@@ -80,11 +82,67 @@ function renderSelectedSubject() {
     : '<span class="placeholder">Selecione uma matéria na lateral.</span>';
 }
 
+function areaOptions(items) {
+  const areas = Array.from(new Set(items.map((item) => item.subject?.area || item.area || "Sem área"))).sort();
+  return [
+    { key: "all", label: `Todas (${items.length})` },
+    ...areas.map((area) => ({
+      key: area,
+      label: `${area} (${items.filter((item) => (item.subject?.area || item.area || "Sem área") === area).length})`,
+    })),
+  ];
+}
+
+function renderFilters(root, options, activeKey, attribute) {
+  root.innerHTML = options
+    .map(
+      (option) => `
+      <button type="button" class="filter-chip ${activeKey === option.key ? "is-active" : ""}"
+              ${attribute}="${escapeHtml(option.key)}" aria-pressed="${activeKey === option.key}">
+        ${escapeHtml(option.label)}
+      </button>`
+    )
+    .join("");
+}
+
 function renderSubjects() {
   const root = document.getElementById("subject-palette");
-  root.innerHTML = subjects.length
-    ? paletteHtml(selectedSubjectId, true)
-    : '<p class="empty-hint">Nenhuma matéria cadastrada.</p>';
+  const filterRoot = document.getElementById("subject-filters");
+  const options = areaOptions(subjects);
+  if (subjectArea !== "all" && !options.some((option) => option.key === subjectArea)) {
+    subjectArea = "all";
+  }
+  renderFilters(filterRoot, options, subjectArea, "data-subject-area");
+  filterRoot.querySelectorAll("[data-subject-area]").forEach((button) => {
+    button.addEventListener("click", () => {
+      subjectArea = button.dataset.subjectArea;
+      renderSubjects();
+    });
+  });
+
+  const visible = subjects.filter(
+    (subject) => subjectArea === "all" || (subject.area || "Sem área") === subjectArea
+  );
+
+  root.innerHTML = visible.length
+    ? visible
+        .map(
+          (subject) => `
+        <div class="subject-chip ${subject.id === selectedSubjectId ? "is-selected" : ""}"
+             data-subject-pick="${subject.id}" tabindex="0">
+          <span class="dot" style="background:${escapeHtml(subject.color_hex)}"></span>
+          <span class="chip-body">
+            <strong>${escapeHtml(subject.name)}</strong>
+            <small>dificuldade ${subject.difficulty} · ${escapeHtml(subject.area || "Sem área")}</small>
+          </span>
+          <span class="chip-actions">
+            <button class="btn btn-small" data-subject-action="edit" data-id="${subject.id}" type="button">Editar</button>
+            <button class="btn btn-small btn-danger" data-subject-action="delete" data-id="${subject.id}" type="button">Excluir</button>
+          </span>
+        </div>`
+        )
+        .join("")
+    : '<p class="empty-hint">Nenhuma matéria nesta área.</p>';
 
   root.querySelectorAll("[data-subject-pick]").forEach((element) => {
     element.addEventListener("click", (event) => {
@@ -119,25 +177,48 @@ function renderSubjectPicker(container, selectedId) {
 }
 
 function renderCards() {
-  document.getElementById("card-list").innerHTML = cards.length
-    ? cards
+  const list = document.getElementById("card-list");
+  const filterRoot = document.getElementById("card-filters");
+  const options = areaOptions(cards);
+  if (cardArea !== "all" && !options.some((option) => option.key === cardArea)) {
+    cardArea = "all";
+  }
+  renderFilters(filterRoot, options, cardArea, "data-card-area");
+  filterRoot.querySelectorAll("[data-card-area]").forEach((button) => {
+    button.addEventListener("click", () => {
+      cardArea = button.dataset.cardArea;
+      renderCards();
+    });
+  });
+
+  const visible = cards.filter(
+    (card) => cardArea === "all" || (card.subject?.area || "Sem área") === cardArea
+  );
+
+  list.innerHTML = visible.length
+    ? visible
         .map((card) => {
           const subject = subjectById(card.subject_id);
+          const statusClass = card.status === "mastered" ? "mastered" : card.status === "studying" ? "studying" : "";
           return `
-        <div class="list-row">
-          <div class="info">
-            <strong>${escapeHtml(card.title)}</strong>
-            <small>${escapeHtml(subject?.name || "")} · ${statusLabels[card.status] || card.status} · dificuldade ${card.difficulty} · ${card.allocation_count} alocação(ões)</small>
+        <article class="library-tile" style="--tile-color:${escapeHtml(subject?.color_hex || "#94a3b8")}">
+          <span class="tag tile-status ${statusClass}">${escapeHtml(statusLabels[card.status] || card.status)}</span>
+          <h3>${escapeHtml(card.title)}</h3>
+          <div class="tile-subject">
+            <span class="dot" style="background:${escapeHtml(subject?.color_hex || "#94a3b8")}"></span>
+            ${escapeHtml(subject?.name || "Sem matéria")} · ${escapeHtml(subject?.area || "Sem área")}
           </div>
-          <div class="row-actions">
-            <button class="btn btn-small" data-card-action="edit" data-id="${card.id}" type="button">Editar</button>
-            <button class="btn btn-small" data-card-action="feynman" data-id="${card.id}" type="button">Feynman</button>
-            <button class="btn btn-small btn-danger" data-card-action="delete" data-id="${card.id}" type="button">Excluir</button>
+          <p class="tile-description">${escapeHtml(card.description || "Sem descrição. Abra a edição para adicionar contexto.")}</p>
+          <div class="tile-meta">Dificuldade ${card.difficulty} · ${card.allocation_count} alocação(ões)</div>
+          <div class="tile-actions">
+            <button data-card-action="edit" data-id="${card.id}" type="button">Editar</button>
+            <button data-card-action="feynman" data-id="${card.id}" type="button">Feynman</button>
+            <button class="is-danger" data-card-action="delete" data-id="${card.id}" type="button">Excluir</button>
           </div>
-        </div>`;
+        </article>`;
         })
         .join("")
-    : '<p class="muted">Nenhum card criado ainda.</p>';
+    : '<p class="muted">Nenhum card criado nesta área.</p>';
 }
 
 async function load() {

@@ -1,5 +1,72 @@
 import { api } from "./api.js";
 
+const THEME_KEY = "kerno-theme";
+
+function currentTheme() {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function applyTheme(theme, persist = false) {
+  document.documentElement.dataset.theme = theme;
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Alguns navegadores bloqueiam localStorage em modo privado; o tema ainda muda na sessão.
+    }
+  }
+  document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+    const goingTo = theme === "dark" ? "claro" : "escuro";
+    button.textContent = theme === "dark" ? "☀" : "☾";
+    button.setAttribute("aria-label", `Ativar tema ${goingTo}`);
+    button.title = `Tema ${goingTo}`;
+  });
+  document.dispatchEvent(new CustomEvent("kerno:themechange", { detail: { theme } }));
+}
+
+function initTheme() {
+  if (document.documentElement.dataset.theme) {
+    applyTheme(currentTheme());
+  } else {
+    // Fallback caso o script inline no <head> não tenha rodado (ex.: CSP rígida).
+    let saved = null;
+    try {
+      saved = localStorage.getItem(THEME_KEY);
+    } catch {
+      // Sem acesso ao localStorage, usa a preferência do sistema.
+    }
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(saved || (prefersDark ? "dark" : "light"));
+  }
+
+  document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+    button.addEventListener("click", () => {
+      applyTheme(currentTheme() === "dark" ? "light" : "dark", true);
+    });
+  });
+
+  if (window.matchMedia) {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (event) => {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(THEME_KEY);
+      } catch {
+        // Sem preferência salva, acompanha o sistema.
+      }
+      if (!saved) applyTheme(event.matches ? "dark" : "light");
+    };
+    if (media.addEventListener) media.addEventListener("change", onChange);
+    else if (media.addListener) media.addListener(onChange);
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initTheme, { once: true });
+} else {
+  initTheme();
+}
+
 export function escapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")

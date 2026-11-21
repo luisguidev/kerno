@@ -12,22 +12,50 @@ import {
 
 const state = {
   currentWeek: mondayIso(),
-  weeks: { current: null, next: null, extra: null },
+  focusWeek: null,
+  focus: null,
   cards: [],
-  extraWeek: null,
   selectedBacklogId: null,
+  backlogArea: "all",
+  backlogQuery: "",
 };
 
 const params = new URLSearchParams(location.search);
-if (params.get("week")) state.extraWeek = params.get("week");
+const requestedWeek = params.get("week");
+if (requestedWeek && /^\d{4}-\d{2}-\d{2}$/.test(requestedWeek)) {
+  state.focusWeek = requestedWeek;
+}
 
 const dayOptions = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
   .map((label, index) => `<option value="${index}">${label}</option>`)
   .join("");
 
-function setExtraWeek(week) {
-  state.extraWeek = week;
-  history.replaceState(null, "", week ? `?week=${week}` : location.pathname);
+const weekNotices = {
+  current:
+    "Esta é a única semana que você pode alterar. Clique em um card para editar seu conteúdo, marcar o estudo como feito ou abrir a Regra de Feynman. Se o plano mudar, arraste o card para outro dia ou de volta ao backlog.",
+  next:
+    "Você está olhando a próxima semana. Ela ainda não pode ser editada: use o botão &ldquo;Hoje&rdquo; para voltar ao presente e ajustar o plano. As revisões de três semanas atrás já aparecem aqui no mesmo dia da alocação original.",
+  past:
+    "Esta semana está congelada: o que foi estudado não muda mais. Ela serve como histórico e você ainda pode clicar em um card para consultar as explicações salvas na Regra de Feynman.",
+  future:
+    "Semana futura: por enquanto só aparecem lembretes de revisão, gerados automaticamente três semanas depois do estudo. O planejamento completo fica disponível quando a semana chegar.",
+};
+
+const stateLabels = {
+  current: "Semana atual · editável",
+  next: "Próxima · somente leitura",
+  past: "Histórico · somente leitura",
+  future: "Futura · lembretes",
+};
+
+function isPlanning() {
+  return state.focus?.state === "current";
+}
+
+function setFocus(week) {
+  state.focusWeek = week;
+  state.selectedBacklogId = null;
+  history.replaceState(null, "", `?week=${week}`);
   load();
 }
 
@@ -38,7 +66,7 @@ function itemHtml(item) {
   if (item.completed) tags.push('<span class="tag mastered">Concluído</span>');
   else if (item.status === "mastered") tags.push('<span class="tag mastered">Dominado</span>');
   else if (item.status === "studying") tags.push('<span class="tag studying">Em andamento</span>');
-  const draggable = state.weeks.current?.state === "current" && !item.is_review;
+  const draggable = isPlanning() && !item.is_review;
   return `
     <div class="study-card ${item.is_review ? "review" : ""} ${item.completed ? "done" : ""}"
          data-id="${item.id}" data-kind="${item.kind}"
@@ -53,11 +81,11 @@ function itemHtml(item) {
     </div>`;
 }
 
-async function allocateCard(cardId, day, weekStart) {
+async function allocateCard(cardId, day) {
   try {
     await api("/api/allocations", {
       method: "POST",
-      body: { card_id: cardId, week_start: weekStart, assigned_day: day },
+      body: { card_id: cardId, week_start: state.focusWeek, assigned_day: day },
     });
     state.selectedBacklogId = null;
     toast("Card alocado. O plano da semana foi atualizado.", "success");
@@ -67,11 +95,10 @@ async function allocateCard(cardId, day, weekStart) {
   }
 }
 
-async function handleDrop(event, day, weekKey) {
+async function handleDrop(event, day) {
   event.preventDefault();
   event.currentTarget.classList.remove("drag-over");
-  const weekStart = state.weeks[weekKey]?.week_start;
-  if (!weekStart) return;
+  if (!isPlanning()) return;
   let payload;
   try {
     payload = JSON.parse(event.dataTransfer.getData("text/plain"));
@@ -80,7 +107,7 @@ async function handleDrop(event, day, weekKey) {
   }
   try {
     if (payload.kind === "backlog") {
-      await allocateCard(payload.id, day, weekStart);
+      await allocateCard(payload.id, day);
       return;
     }
     if (payload.kind === "allocation") {
@@ -96,14 +123,134 @@ async function handleDrop(event, day, weekKey) {
   }
 }
 
+function renderFocus() {
+  const data = state.focus;
+  document.getElementById("focus-title").textContent = weekLabel(data.week_start);
+  document.getElementById("focus-dates").textContent =
+    `${data.week_start} a ${data.week_end} · ${stateLabels[data.state] || ""}`;
+  const stateTag = document.getElementById("week-state");
+  stateTag.textContent = stateLabels[data.state] || "Semana";
+  stateTag.className = `tag ${data.state === "current" ? "mastered" : ""}`;
+
+  const dates = datesForWeek(data.week_start);
+  const todayIndex = (new Date().getDay() + 6) % 7;
+  const grid = document.getElementById("grid-focus");
+  grid.innerHTML = data.days
+    .map(
+      (day, index) => `
+      <section class="day-column ${data.week_start === state.currentWeek && index === todayIndex ? "today" : ""}"
+               data-day="${index}">
+        <div class="day-header"><span>${day.label}</span><small>${dates[index]}</small></div>
+        ${day.items.length ? day.items.map(itemHtml).join("") : '<p class="empty-day">Dia livre</p>'}
+      </section>`
+    )
+    .join("");
+
+  const reviews = data.days.reduce((sum, day) => sum + day.items.filter((item) => item.is_review).length, 0);
+  const done = data.days.reduce((sum, day) => sum + day.items.filter((item) => item.completed).length, 0);
+  document.getElementById("stats-focus").innerHTML = `
+    <div class="stat"><strong>${data.stats.total}</strong><span>cards na semana</span></div>
+    <div class="stat"><strong>${reviews}</strong><span>revisões</span></div>
+    <div class="stat"><strong>${done}</strong><span>concluídos</span></div>`;
+
+  const notice = document.getElementById("notice-focus");
+  notice.innerHTML = weekNotices[data.state] || weekNotices.future;
+
+  grid.querySelectorAll(".study-card").forEach((element) => {
+    const open = () => openItem(element.dataset.id, element.dataset.kind);
+    element.addEventListener("click", open);
+    element.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") open();
+    });
+    element.addEventListener("dragstart", (event) => {
+      if (!isPlanning() || element.dataset.kind === "review") {
+        return event.preventDefault();
+      }
+      event.dataTransfer.setData(
+        "text/plain",
+        JSON.stringify({ kind: "allocation", id: Number(element.dataset.allocationId) })
+      );
+      event.dataTransfer.effectAllowed = "move";
+    });
+  });
+
+  grid.querySelectorAll(".day-column").forEach((column) => {
+    const day = Number(column.dataset.day);
+    column.addEventListener("dragover", (event) => {
+      if (!isPlanning()) return;
+      event.preventDefault();
+      column.classList.add("drag-over");
+      event.dataTransfer.dropEffect = "move";
+    });
+    column.addEventListener("dragleave", () => column.classList.remove("drag-over"));
+    column.addEventListener("drop", (event) => handleDrop(event, day));
+    column.addEventListener("click", (event) => {
+      if (event.target.closest(".study-card")) return;
+      if (!state.selectedBacklogId || !isPlanning()) return;
+      allocateCard(state.selectedBacklogId, day);
+    });
+  });
+}
+
+function backlogCards() {
+  return state.cards.filter((card) => !card.allocatedThisWeek);
+}
+
+function renderBacklogFilters(cards) {
+  const root = document.getElementById("backlog-filters");
+  const areas = Array.from(new Set(cards.map((card) => card.subject?.area || "Sem área"))).sort();
+  const options = [
+    { key: "all", label: `Todas (${cards.length})` },
+    ...areas.map((area) => ({
+      key: area,
+      label: `${area} (${cards.filter((card) => (card.subject?.area || "Sem área") === area).length})`,
+    })),
+  ];
+  root.innerHTML = options
+    .map(
+      (option) => `
+      <button type="button" class="filter-chip ${state.backlogArea === option.key ? "is-active" : ""}"
+              data-backlog-area="${escapeHtml(option.key)}" aria-pressed="${state.backlogArea === option.key}">
+        ${escapeHtml(option.label)}
+      </button>`
+    )
+    .join("");
+  root.querySelectorAll("[data-backlog-area]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.backlogArea = button.dataset.backlogArea;
+      renderBacklog(backlogCards());
+    });
+  });
+}
+
 function renderBacklog(cards) {
+  const notice = document.getElementById("backlog-notice");
+  const planning = isPlanning();
+  notice.className = planning ? "muted" : "callout warn";
+  notice.innerHTML = planning
+    ? "Selecione um card aqui e clique em um dia da grade, ou simplesmente arraste-o até lá."
+    : "O planejamento só acontece na semana atual. Use o botão &ldquo;Hoje&rdquo; no cabeçalho da grade para liberar a edição.";
+
+  renderBacklogFilters(cards);
+
+  const query = state.backlogQuery.trim().toLocaleLowerCase("pt-BR");
+  const visible = cards.filter((card) => {
+    const area = card.subject?.area || "Sem área";
+    const matchesArea = state.backlogArea === "all" || area === state.backlogArea;
+    const haystack = `${card.title} ${card.subject?.name || ""} ${area}`.toLocaleLowerCase("pt-BR");
+    return matchesArea && (!query || haystack.includes(query));
+  });
+
   const root = document.getElementById("backlog-groups");
-  if (!cards.length) {
-    root.innerHTML = '<p class="empty-hint">Tudo já está na semana. Solte um card aqui para devolvê-lo ao backlog.</p>';
+  if (!visible.length) {
+    root.innerHTML = cards.length
+      ? '<p class="empty-hint">Nenhum card corresponde à busca ou ao filtro atual.</p>'
+      : '<p class="empty-hint">Tudo já está na semana. Solte um card aqui para devolvê-lo ao backlog.</p>';
     return;
   }
+
   const groups = new Map();
-  cards.forEach((card) => {
+  visible.forEach((card) => {
     const area = card.subject?.area || "Sem área";
     if (!groups.has(area)) groups.set(area, []);
     groups.get(area).push(card);
@@ -114,13 +261,13 @@ function renderBacklog(cards) {
       <div class="area-group">
         <div class="area-title">
           <span class="area-dot" style="background:${escapeHtml(items[0].subject?.color_hex || "#94a3b8")}"></span>
-          ${escapeHtml(area)}
+          ${escapeHtml(area)} <span class="area-count">${items.length}</span>
         </div>
         ${items
           .map(
             (card) => `
           <div class="palette-card ${state.selectedBacklogId === card.id ? "selected" : ""}"
-               data-card-id="${card.id}" draggable="true" tabindex="0">
+               data-card-id="${card.id}" draggable="${planning}" tabindex="0">
             <span class="dot" style="background:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"></span>
             <div>
               <strong>${escapeHtml(card.title)}</strong>
@@ -133,6 +280,7 @@ function renderBacklog(cards) {
     )
     .join("");
 
+  if (!planning) return;
   root.querySelectorAll(".palette-card").forEach((element) => {
     const id = Number(element.dataset.cardId);
     element.addEventListener("click", () => {
@@ -149,95 +297,24 @@ function renderBacklog(cards) {
   });
 }
 
-function renderWeekPanel(key, data) {
-  document.getElementById(`label-${key}`).textContent = weekLabel(data.week_start);
-  const stateTag = document.getElementById("week-state");
-  stateTag.textContent = state.extraWeek ? "Explorando outra semana" : "Visão padrão";
-  stateTag.className = "tag";
-
-  const dates = datesForWeek(data.week_start);
-  const grid = document.getElementById(`grid-${key}`);
-  grid.innerHTML = data.days
-    .map(
-      (day, index) => `
-      <section class="day-column ${data.week_start === state.currentWeek && index === new Date().getDay() - 1 ? "today" : ""}"
-               data-day="${index}">
-        <div class="day-header"><span>${day.label}</span><small>${dates[index]}</small></div>
-        ${day.items.length ? day.items.map(itemHtml).join("") : '<p class="empty-day">Dia livre</p>'}
-      </section>`
-    )
-    .join("");
-
-  const reviews = data.days.reduce((sum, day) => sum + day.items.filter((item) => item.is_review).length, 0);
-  const done = data.days.reduce((sum, day) => sum + day.items.filter((item) => item.completed).length, 0);
-  document.getElementById(`stats-${key}`).innerHTML = `
-    <div class="stat"><strong>${data.stats.total}</strong><span>cards na semana</span></div>
-    <div class="stat"><strong>${reviews}</strong><span>revisões</span></div>
-    <div class="stat"><strong>${done}</strong><span>concluídos</span></div>`;
-
-  const notices = {
-    current:
-      "Clique em um card para editar, marcar o estudo ou abrir a Regra de Feynman. Se o plano mudar, arraste o card de volta ao backlog.",
-    next:
-      "A semana seguinte já entra no radar. As revisões de três semanas atrás aparecem aqui automaticamente, no mesmo dia da alocação original.",
-    past: "Semana passada: o plano está congelado, mas as explicações da Regra de Feynman continuam disponíveis.",
-    future: "Semana futura: apenas lembretes de revisão, gerados três semanas após o estudo.",
-  };
-  document.getElementById(`notice-${key}`).textContent = notices[data.state] || notices.future;
-
-  grid.querySelectorAll(".study-card").forEach((element) => {
-    element.addEventListener("click", () => openItem(element.dataset.id, element.dataset.kind, key));
-    element.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") openItem(element.dataset.id, element.dataset.kind, key);
-    });
-    element.addEventListener("dragstart", (event) => {
-      if (data.state !== "current" || element.dataset.kind === "review") {
-        return event.preventDefault();
-      }
-      event.dataTransfer.setData(
-        "text/plain",
-        JSON.stringify({ kind: "allocation", id: Number(element.dataset.allocationId) })
-      );
-      event.dataTransfer.effectAllowed = "move";
-    });
-  });
-
-  grid.querySelectorAll(".day-column").forEach((column) => {
-    const day = Number(column.dataset.day);
-    column.addEventListener("dragover", (event) => {
-      if (data.state !== "current") return;
-      event.preventDefault();
-      column.classList.add("drag-over");
-      event.dataTransfer.dropEffect = "move";
-    });
-    column.addEventListener("dragleave", () => column.classList.remove("drag-over"));
-    column.addEventListener("drop", (event) => handleDrop(event, day, key));
-    column.addEventListener("click", (event) => {
-      if (event.target.closest(".study-card")) return;
-      if (!state.selectedBacklogId || data.state !== "current") return;
-      allocateCard(state.selectedBacklogId, day, data.week_start);
-    });
-  });
-}
-
-function findItem(id, kind, weekKey) {
-  return state.weeks[weekKey].days
+function findItem(id, kind) {
+  return state.focus.days
     .flatMap((day) => day.items)
     .find((item) => item.id === id && item.kind === kind);
 }
 
-function findDay(item, weekKey) {
-  for (const day of state.weeks[weekKey].days) {
+function findDay(item) {
+  for (const day of state.focus.days) {
     if (day.items.some((candidate) => candidate.id === item.id)) return day.day;
   }
   return 0;
 }
 
-async function openItem(id, kind, weekKey) {
-  const item = findItem(id, kind, weekKey);
+async function openItem(id, kind) {
+  const item = findItem(id, kind);
   if (!item) return;
   const isReview = kind === "review";
-  const editable = state.weeks[weekKey].state === "current" && !isReview;
+  const editable = isPlanning() && !isReview;
   const subjects = await api("/api/subjects").catch(() => []);
   const subjectOptions = subjects
     .map(
@@ -284,7 +361,7 @@ async function openItem(id, kind, weekKey) {
 
   openModal(item.title, body, (root, close) => {
     const daySelect = root.querySelector("#m-day");
-    if (daySelect) daySelect.value = String(findDay(item, weekKey));
+    if (daySelect) daySelect.value = String(findDay(item));
 
     root.querySelector("#m-feynman").addEventListener("click", () => {
       location.href = `feynman.html?card=${item.card_id}`;
@@ -352,41 +429,24 @@ async function openItem(id, kind, weekKey) {
 }
 
 function render() {
-  document.getElementById("week-label").textContent = state.extraWeek
-    ? `Semana atual + próxima + ${weekLabel(state.extraWeek)}`
-    : "Semana atual + próxima";
-
-  renderWeekPanel("current", state.weeks.current);
-  renderWeekPanel("next", state.weeks.next);
-
-  const extraPanel = document.getElementById("extra-panel");
-  if (state.weeks.extra) {
-    extraPanel.classList.remove("hidden");
-    renderWeekPanel("extra", state.weeks.extra);
-  } else {
-    extraPanel.classList.add("hidden");
-  }
-
-  renderBacklog(state.cards.filter((card) => !card.allocatedThisWeek));
+  renderFocus();
+  renderBacklog(backlogCards());
 }
 
 async function load() {
   try {
-    const current = await api(`/api/weeks/${mondayIso()}`);
-    const currentWeek = current.stats.current_week;
-    const nextWeek = shiftWeek(currentWeek, 7);
-    const extra =
-      state.extraWeek && ![currentWeek, nextWeek].includes(state.extraWeek) ? state.extraWeek : null;
+    const focus = await api(`/api/weeks/${state.focusWeek || mondayIso()}`);
+    state.currentWeek = focus.stats.current_week;
+    // A API normaliza a data para a segunda-feira da semana; acompanhamos o valor canônico.
+    state.focusWeek = focus.week_start;
 
-    const requests = [api(`/api/weeks/${nextWeek}`), api("/api/cards")];
-    if (extra) requests.push(api(`/api/weeks/${extra}`));
-    const [next, cards, extraData] = await Promise.all(requests);
+    const cards = await api("/api/cards");
 
-    state.currentWeek = currentWeek;
-    state.weeks = { current, next, extra: extraData || null };
+    state.focus = focus;
     state.cards = cards;
     const used = new Set(
-      current.days.flatMap((day) => day.items.filter((item) => !item.is_review).map((item) => item.card_id))
+      focus.days
+        .flatMap((day) => day.items.filter((item) => !item.is_review).map((item) => item.card_id))
     );
     state.cards.forEach((card) => {
       card.allocatedThisWeek = used.has(card.id);
@@ -398,12 +458,17 @@ async function load() {
 }
 
 document.getElementById("prev-week").addEventListener("click", () =>
-  setExtraWeek(shiftWeek(state.extraWeek || state.currentWeek, -7))
+  setFocus(shiftWeek(state.focusWeek || state.currentWeek, -7))
 );
 document.getElementById("next-week").addEventListener("click", () =>
-  setExtraWeek(shiftWeek(state.extraWeek || state.currentWeek, 7))
+  setFocus(shiftWeek(state.focusWeek || state.currentWeek, 7))
 );
-document.getElementById("this-week").addEventListener("click", () => setExtraWeek(null));
+document.getElementById("this-week").addEventListener("click", () => setFocus(state.currentWeek));
+
+document.getElementById("backlog-search").addEventListener("input", (event) => {
+  state.backlogQuery = event.target.value;
+  renderBacklog(backlogCards());
+});
 
 const backlogPanel = document.getElementById("backlog-panel");
 backlogPanel.addEventListener("dragover", (event) => {
@@ -421,7 +486,7 @@ backlogPanel.addEventListener("drop", async (event) => {
   } catch {
     return;
   }
-  if (payload.kind !== "allocation") return;
+  if (payload.kind !== "allocation" || !isPlanning()) return;
   try {
     await api(`/api/allocations/${payload.id}`, { method: "DELETE" });
     toast("Card devolvido ao backlog", "success");
