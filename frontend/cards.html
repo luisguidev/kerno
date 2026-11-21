@@ -95,65 +95,67 @@
         </section>
 
         <section class="cards-workspace" style="margin-top:16px">
-          <div class="subject-panel">
+          <aside class="subject-panel">
             <h2>Matérias</h2>
             <p>Selecione uma matéria para associar ao novo card. Filtre por área para encontrar rápido.</p>
             <div id="subject-filters" class="filter-row" role="group" aria-label="Filtrar matérias por área"></div>
             <div id="subject-palette" class="subject-list" style="margin-top:12px"></div>
-          </div>
+          </aside>
 
-          <div class="composer">
-            <div class="section-head">
-              <div>
-                <p class="eyebrow">Comece aqui</p>
-                <h2>Novo card</h2>
-                <p>O caminho é: <strong>fila &rarr; em andamento &rarr; dominado</strong>.</p>
+          <div class="cards-main">
+            <section class="composer">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Comece aqui</p>
+                  <h2>Novo card</h2>
+                  <p>O caminho é: <strong>fila &rarr; em andamento &rarr; dominado</strong>.</p>
+                </div>
+                <button class="btn" id="new-subject" type="button">+ Nova matéria</button>
               </div>
-              <button class="btn" id="new-subject" type="button">+ Nova matéria</button>
-            </div>
-            <div id="selected-subject" class="selected-subject">
-              <span class="placeholder">Selecione uma matéria na lista para começar.</span>
-            </div>
-            <form id="card-form" class="form-grid composer-grid" style="margin-top:14px">
-              <div class="field">
-                <label for="card-title">Título</label>
-                <input id="card-title" name="title" placeholder="Ex.: Área do retângulo" required>
+              <div id="selected-subject" class="selected-subject">
+                <span class="placeholder">Selecione uma matéria na lista para começar.</span>
               </div>
-              <div class="field">
-                <label for="card-difficulty">Dificuldade</label>
-                <select id="card-difficulty" name="difficulty">
-                  <option value="1">1 · muito fácil</option>
-                  <option value="2">2 · fácil</option>
-                  <option value="3" selected>3 · média</option>
-                  <option value="4">4 · difícil</option>
-                  <option value="5">5 · muito difícil</option>
-                </select>
-              </div>
-              <div class="field field--full">
-                <label for="card-description">Descrição / link da aula</label>
-                <textarea id="card-description" name="description" style="min-height:80px"
-                          placeholder="Ex.: Relembrar por que base × altura conta os quadradinhos da superfície. Aula: https://..."></textarea>
-              </div>
-              <button class="btn btn-primary" type="submit">Criar card</button>
-            </form>
-          </div>
-        </section>
+              <form id="card-form" class="form-grid composer-grid" style="margin-top:14px">
+                <div class="field">
+                  <label for="card-title">Título</label>
+                  <input id="card-title" name="title" placeholder="Ex.: Área do retângulo" required>
+                </div>
+                <div class="field">
+                  <label for="card-difficulty">Dificuldade</label>
+                  <select id="card-difficulty" name="difficulty">
+                    <option value="1">1 · muito fácil</option>
+                    <option value="2">2 · fácil</option>
+                    <option value="3" selected>3 · média</option>
+                    <option value="4">4 · difícil</option>
+                    <option value="5">5 · muito difícil</option>
+                  </select>
+                </div>
+                <div class="field field--full">
+                  <label for="card-description">Descrição / link da aula</label>
+                  <textarea id="card-description" name="description" style="min-height:80px"
+                            placeholder="Ex.: Relembrar por que base × altura conta os quadradinhos da superfície. Aula: https://..."></textarea>
+                </div>
+                <button class="btn btn-primary" type="submit">Criar card</button>
+              </form>
+            </section>
 
-        <section class="library-section">
-          <div class="library-toolbar">
-            <div>
-              <p class="eyebrow">Sua biblioteca</p>
-              <h2>Cards criados</h2>
-              <p class="prose">
-                Cada card aparece como uma ficha independente. Use <strong>Editar</strong> para
-                ajustar o conteúdo, <strong>Feynman</strong> para testar sua compreensão e
-                <strong>Excluir</strong> para limpar a biblioteca. Excluir um card também remove
-                suas notas, análises de IA e alocações relacionadas &mdash; não é uma ação que se desfaz.
-              </p>
-            </div>
-            <div id="card-filters" class="filter-row" role="group" aria-label="Filtrar cards por área"></div>
+            <section class="library-section">
+              <div class="library-toolbar">
+                <div>
+                  <p class="eyebrow">Sua biblioteca</p>
+                  <h2>Cards criados</h2>
+                  <p class="prose">
+                    Cada card aparece como uma ficha independente. Use <strong>Editar</strong> para
+                    ajustar o conteúdo, <strong>Feynman</strong> para testar sua compreensão e
+                    <strong>Excluir</strong> para limpar a biblioteca. Excluir um card também remove
+                    suas notas, análises de IA e alocações relacionadas &mdash; não é uma ação que se desfaz.
+                  </p>
+                </div>
+                <div id="card-filters" class="filter-row" role="group" aria-label="Filtrar cards por área"></div>
+              </div>
+              <div id="card-list" class="card-grid"></div>
+            </section>
           </div>
-          <div id="card-list" class="card-grid"></div>
         </section>
       </main>
     </div>

@@ -294,7 +294,17 @@
   align-items: start;
 }
 
+.cards-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
 .subject-panel {
+  position: sticky;
+  top: 18px;
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
   padding: 20px;
   border: var(--border-thin);
   border-radius: var(--radius-lg);
@@ -337,7 +347,7 @@
 }
 
 .library-section {
-  margin-top: 18px;
+  margin-top: 0;
   padding: 20px;
   border: var(--border-thin);
   border-radius: var(--radius-lg);
