@@ -15,7 +15,13 @@ from app.main import app
 from app.models import AIAnalysis, Allocation, ReviewCompletion, StudyCard, User
 from app.routes import feynman as feynman_module
 from app.schemas import AnalysisResult
-from app.services.math_generator import OPERATIONS, generate_question, generate_questions
+from app.services.math_generator import (
+    OPERATIONS,
+    fmt,
+    generate_multi_question,
+    generate_question,
+    generate_questions,
+)
 from app.timeutil import current_week_start
 
 
@@ -354,12 +360,7 @@ def test_math_game_scoring_and_records(client, engine):
     register(client, "aluno5")
     response = client.post(
         "/api/math/sessions",
-        json={
-            "mode": "fixed10",
-            "operations": ["add"],
-            "min_range": 1,
-            "max_range": 10,
-        },
+        json={"mode": "fixed10", "min_range": 1, "max_range": 10},
     )
     assert response.status_code == 201, response.text
     session_data = response.json()
@@ -397,15 +398,14 @@ def test_math_game_scoring_and_records(client, engine):
     assert summary["score"] > 0
     assert summary["correct_answers"] == 10
     assert summary["records"]["best_score"] == summary["score"]
+    assert summary["records"]["modes"]["fixed10"]["best_score"] == summary["score"]
+    assert summary["records"]["modes"]["fixed10"]["plays"] == 1
+    assert summary["records"]["modes"]["fixed10"]["rounds"] == 10
+    assert summary["records"]["rounds"] == 10
 
     survival = client.post(
         "/api/math/sessions",
-        json={
-            "mode": "survival",
-            "operations": ["add"],
-            "min_range": 1,
-            "max_range": 10,
-        },
+        json={"mode": "survival", "min_range": 1, "max_range": 10},
     ).json()
     with Session(engine) as db:
         from sqlmodel import select
@@ -429,6 +429,10 @@ def test_math_game_scoring_and_records(client, engine):
     assert result["correct"] is False
     assert result["finished"] is True
 
+    survival_records = client.get("/api/math/records").json()
+    assert survival_records["modes"]["survival"]["rounds"] == 1
+    assert survival_records["modes"]["fixed10"]["rounds"] == 10
+
 
 def test_generator_alternatives():
     for operation in OPERATIONS:
@@ -438,15 +442,132 @@ def test_generator_alternatives():
             assert len(set(question.alternatives)) == 4
             assert question.alternatives.count(question.correct) == 1
             assert question.correct >= 0
+            for alternative in question.alternatives:
+                assert ("." in fmt(alternative)) == ("." in fmt(question.correct))
+                assert abs(alternative - question.correct) <= max(10, question.correct * 0.6)
+
+
+def test_generator_mixes_two_and_three_number_questions():
+    questions = [generate_multi_question(OPERATIONS, 1, 100) for _ in range(300)]
+    assert any(question.operand_count == 2 for question in questions)
+    assert any(question.operand_count == 3 for question in questions)
+
+    for question in questions:
+        assert question.operand_count in (2, 3)
+        assert len(question.alternatives) == 4
+        assert len(set(question.alternatives)) == 4
+        assert question.alternatives.count(question.correct) == 1
+        assert question.correct >= 0
+        if question.operand_count == 3:
+            assert len(re.findall(r"\d+", question.display)) == 3
+
+    three_number_displays = [q.display for q in questions if q.operand_count == 3]
+    assert any(" x " in display for display in three_number_displays)
+
+
+def test_math_start_validates_range(client):
+    register(client, "aluno_range")
+    response = client.post(
+        "/api/math/sessions",
+        json={"mode": "fixed10", "min_range": 0, "max_range": 2000},
+    )
+    assert response.status_code == 422
+
+    valid = client.post(
+        "/api/math/sessions",
+        json={"mode": "fixed10", "min_range": 1, "max_range": 100},
+    )
+    assert valid.status_code == 201
+
+
+def test_generator_uses_friendly_notation():
+    power = generate_question("power", 1, 100)
+    assert "^" not in power.display
+    assert any(digit in power.display for digit in "⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+    fractional = generate_question("fraction", 1, 100)
+    assert "/" not in fractional.display
+    assert " de " in fractional.display
+
+    multiplication = generate_question("mul", 1, 100)
+    assert " x " in multiplication.display
+
+
+def test_math_start_honors_question_count(client):
+    register(client, "aluno_count")
+    response = client.post(
+        "/api/math/sessions",
+        json={"mode": "fixed10", "question_count": 7},
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["total_questions"] == 7
+    assert len(response.json()["questions"]) == 7
+
+    for count in (1, 100):
+        accepted = client.post(
+            "/api/math/sessions",
+            json={"mode": "fixed10", "question_count": count},
+        )
+        assert accepted.status_code == 201, accepted.text
+        assert accepted.json()["total_questions"] == count
+
+    invalid = client.post(
+        "/api/math/sessions",
+        json={"mode": "fixed10", "question_count": 101},
+    )
+    assert invalid.status_code == 422
+
+
+def test_math_exit_records_partial_session(client, engine):
+    register(client, "aluno_exit")
+    session = client.post("/api/math/sessions", json={"mode": "fixed10"}).json()
+
+    with Session(engine) as db:
+        from sqlmodel import select
+
+        from app.models import MathQuestion
+
+        correct = {
+            question.id: question.correct_index
+            for question in db.exec(
+                select(MathQuestion).where(
+                    MathQuestion.session_id == session["id"]
+                )
+            ).all()
+        }
+
+    for question in session["questions"][:2]:
+        answer = client.post(
+            f"/api/math/sessions/{session['id']}/answers",
+            json={
+                "question_id": question["id"],
+                "answer_index": correct[question["id"]],
+                "elapsed_ms": 1000,
+            },
+        )
+        assert answer.json()["correct"] is True
+
+    summary = client.post(f"/api/math/sessions/{session['id']}/finish").json()
+    assert summary["correct_answers"] == 2
+    assert summary["records"]["modes"]["fixed10"]["plays"] == 1
+    assert summary["records"]["modes"]["fixed10"]["rounds"] == 2
+    assert summary["records"]["modes"]["survival"]["plays"] == 0
+    assert summary["records"]["modes"]["survival"]["rounds"] == 0
+
+    remaining = session["questions"][2]["id"]
+    blocked = client.post(
+        f"/api/math/sessions/{session['id']}/answers",
+        json={"question_id": remaining, "answer_index": 0, "elapsed_ms": 1000},
+    )
+    assert blocked.status_code == 400
 
 
 def test_fraction_questions_keep_exact_value():
     saw_decimal = False
     for _ in range(500):
-        question = generate_question("fraction", 1, 1000)
-        numerator, denominator, base = map(
-            int, re.match(r"(\d+)/(\d+) de (\d+)", question.display).groups()
-        )
+        question = generate_question("fraction", 1, 100)
+        numerator, denominator = question.fraction
+        base = question.operands[0]
         exact = round(base * numerator / denominator, 2)
         assert question.correct == exact
         assert question.alternatives.count(question.correct) == 1

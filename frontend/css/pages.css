@@ -55,6 +55,16 @@
   line-height: 1.7;
 }
 
+.focus-panel .stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.focus-panel .stats-row .stat {
+  flex: 0 0 auto;
+}
+
 .steps {
   display: grid;
   gap: 10px;
@@ -209,6 +219,10 @@
   flex-wrap: wrap;
   font-family: var(--font-mono);
   font-size: 0.84rem;
+}
+
+.question-header .btn-small {
+  margin-left: auto;
 }
 
 .game-stats {

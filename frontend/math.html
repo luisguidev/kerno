@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/css/components.css">
   <link rel="stylesheet" href="/static/css/layout.css">
   <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/flat.css">
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
@@ -52,7 +53,7 @@
             <p class="lede">
               Aqui o objetivo não é resolver contas longas no papel &mdash; é treinar o reflexo.
               Cada pergunta aparece com quatro alternativas e uma única resposta certa. Você
-              escolhe quais operações quer praticar, seleciona uma missão e responde no tempo que
+              seleciona uma missão e responde no tempo que
               quiser: a velocidade entra na pontuação como bônus, mas o que realmente importa é a
               sequência de acertos. Sessões curtas e repetidas costumam render mais do que uma
               maratona; dez minutos por dia já fazem diferença.
@@ -79,8 +80,8 @@
           </p>
           <div class="help-grid">
             <div class="help-item">
-              <h3>Missão 10 cálculos</h3>
-              <p>Um sprint fechado: responda dez perguntas e receba um resumo com pontuação, acertos e tempo médio. Ideal para aquecer.</p>
+              <h3>Missão de cálculos</h3>
+              <p>Um sprint com meta definida por você: escolha de 1 a 100 perguntas e receba um resumo com pontuação, acertos e tempo médio.</p>
             </div>
             <div class="help-item">
               <h3>Sobrevivência</h3>
@@ -96,38 +97,63 @@
         <div class="setup-sections" style="margin-top:16px">
           <section class="setup-section panel" id="config-card">
             <p class="eyebrow">Passo 1</p>
-            <h2>Operações do treino</h2>
+            <h2>Escolha sua missão</h2>
             <p class="muted" style="margin:4px 0 10px">
-              Todas vêm marcadas por padrão. Desmarque apenas o que você não quer praticar agora
-              &mdash; quanto mais focado o conjunto, mais rápido você evolui naquele tipo de conta.
+              Todas as operações entram no treino: adição, subtração, multiplicação, divisão,
+              porcentagem, potenciação, radiciação e frações. As contas podem usar dois ou três
+              números, sempre entre 1 e 100.
             </p>
-            <div class="op-grid" id="op-grid"></div>
-            <span class="tag" style="display:inline-block;margin-top:12px">Intervalo fixo: 1 a 1000</span>
             <div class="example-strip">
               <span class="muted">Na prática:</span>
-              <span class="example">48 + 27</span>
-              <span class="example">360 ÷ 12</span>
-              <span class="example">15% de 240</span>
-              <span class="example">3/4 de 80</span>
+              <span class="example">48 + 27 + 15</span>
+              <span class="example">12 + 7 x 3</span>
+              <span class="example">48 ÷ 6 ÷ 2</span>
+              <span class="example">15% de 80</span>
+              <span class="example">¾ de 60</span>
               <span class="example">2⁵</span>
               <span class="example">√81</span>
             </div>
+            <span class="tag" style="display:inline-block;margin-top:12px">Intervalo fixo: 1 a 100</span>
             <div class="modal-divider" style="margin:22px 0"></div>
-            <p class="eyebrow">Passo 2</p>
-            <label>Escolha sua missão</label>
             <div class="mode-grid">
               <button class="mode-card selected" data-mode="fixed10" aria-pressed="true" type="button">
-                <span class="mode-badge">10</span>
-                <strong>Missão 10 cálculos</strong>
-                <span class="muted">Um sprint curto: responda 10 perguntas e feche com pontuação, acertos e tempo médio.</span>
-                <span class="tag">Ideal para aquecer</span>
+                <span class="mode-badge">≡</span>
+                <strong>Missão de cálculos</strong>
+                <span class="muted">Você define o tamanho do sprint: de 1 a 100 perguntas, com resumo no fim.</span>
+                <span class="tag">Ideal para treinar com meta</span>
+                <span class="mode-record" data-record="fixed10">
+                  <span class="mode-record__label">Recordes da missão</span>
+                  <span class="mode-record__grid">
+                    <span><small>pontuação</small><strong data-record-score>—</strong></span>
+                    <span><small>melhor tempo</small><strong data-record-time>—</strong></span>
+                    <span><small>rounds</small><strong data-record-rounds>—</strong></span>
+                  </span>
+                  <small data-record-detail="—">Nenhuma partida finalizada</small>
+                </span>
               </button>
               <button class="mode-card" data-mode="survival" aria-pressed="false" type="button">
                 <span class="mode-badge">∞</span>
                 <strong>Sobrevivência</strong>
                 <span class="muted">Sem rede de proteção: siga acertando até errar. O recorde é o tamanho da sua sequência.</span>
                 <span class="tag">Ideal para testar limites</span>
+                <span class="mode-record" data-record="survival">
+                  <span class="mode-record__label">Recordes da missão</span>
+                  <span class="mode-record__grid">
+                    <span><small>pontuação</small><strong data-record-score>—</strong></span>
+                    <span><small>melhor tempo</small><strong data-record-time>—</strong></span>
+                    <span><small>rounds</small><strong data-record-rounds>—</strong></span>
+                  </span>
+                  <small data-record-detail="—">Nenhuma partida finalizada</small>
+                </span>
               </button>
+            </div>
+            <div class="count-control" id="count-control">
+              <label for="question-count">Quantos cálculos na missão?</label>
+              <div class="count-control__row">
+                <input id="question-count" type="number" min="1" max="100" step="1" value="10" inputmode="numeric">
+                <span class="muted">perguntas</span>
+              </div>
+              <p class="muted" id="count-hint">Entre 1 e 100. O número escolhido vale apenas para a missão de cálculos.</p>
             </div>
             <div class="form-actions" style="margin-top:18px">
               <button class="btn btn-primary" id="start" type="button">Começar desafio</button>
@@ -139,13 +165,11 @@
               <span id="q-progress"></span>
               <span id="q-combo" class="combo-badge">Combo x0</span>
               <span id="q-timer">0.0s</span>
+              <button class="btn btn-small" id="quit-game" type="button">Sair</button>
             </div>
             <div class="question-display" id="q-display"></div>
             <div class="alternatives" id="alternatives"></div>
             <p class="feedback" id="feedback"></p>
-            <div class="form-actions" style="justify-content:center">
-              <button class="btn btn-primary hidden" id="next" type="button">Próxima pergunta</button>
-            </div>
             <div class="stats-row game-stats">
               <div class="stat"><strong id="s-score">0</strong><span>pontos</span></div>
               <div class="stat"><strong id="s-streak">0</strong><span>sequência</span></div>
@@ -154,7 +178,7 @@
           </section>
 
           <section class="summary-card hidden panel" id="summary-card">
-            <p class="eyebrow">Passo 3</p>
+            <p class="eyebrow">Passo 2</p>
             <h2>Resultado</h2>
             <p class="muted rank-help">
               Cada missão termina com um resultado. Bata seu próprio recorde para subir de faixa.
@@ -166,6 +190,7 @@
             <div class="stats-row" id="records" style="margin-top:10px"></div>
             <div class="form-actions" style="margin-top:18px">
               <button class="btn btn-primary" id="play-again" type="button">Jogar novamente</button>
+              <button class="btn" id="quit-summary" type="button">Sair</button>
             </div>
           </section>
         </div>
@@ -174,6 +199,6 @@
   </div>
 
   <div id="toast-root"></div>
-  <script type="module" src="/static/js/math-engine.js"></script>
+  <script type="module" src="/static/js/math-engine.js?v=5"></script>
 </body>
 </html>

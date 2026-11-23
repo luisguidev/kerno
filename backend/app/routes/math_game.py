@@ -2,7 +2,7 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session as DBSession
-from sqlmodel import select
+from sqlmodel import func, select
 
 from ..auth import current_user
 from ..database import get_session
@@ -55,12 +55,42 @@ def records_for(db: DBSession, user_id: int) -> dict:
         .where(MathSession.user_id == user_id, MathSession.finished)
         .order_by(MathSession.played_at.desc())
     ).all()
-    fixed = [s.score for s in sessions if s.mode == "fixed10"]
+
+    answered = {
+        session_id: count
+        for session_id, count in db.exec(
+            select(MathQuestion.session_id, func.count(MathQuestion.id))
+            .where(MathQuestion.chosen_index.is_not(None))
+            .group_by(MathQuestion.session_id)
+        ).all()
+    }
+
+    def rounds_played(items: list[MathSession]) -> int:
+        return sum(answered.get(session.id, 0) for session in items)
+
+    def summarize(items: list[MathSession]) -> dict:
+        timed = [s.avg_time_seconds for s in items if s.avg_time_seconds > 0]
+        return {
+            "best_score": max((s.score for s in items), default=0),
+            "best_avg_time": min(timed) if timed else None,
+            "best_streak": max((s.best_streak for s in items), default=0),
+            "plays": len(items),
+            "rounds": rounds_played(items),
+        }
+
+    fixed = [s for s in sessions if s.mode == "fixed10"]
+    survival = [s for s in sessions if s.mode == "survival"]
     timed = [s.avg_time_seconds for s in sessions if s.avg_time_seconds > 0]
     return {
-        "best_score": max(fixed) if fixed else 0,
+        "best_score": max((s.score for s in fixed), default=0),
         "best_avg_time": min(timed) if timed else None,
         "best_streak": max((s.best_streak for s in sessions), default=0),
+        "rounds": rounds_played(sessions),
+        "plays": len(sessions),
+        "modes": {
+            "fixed10": summarize(fixed),
+            "survival": summarize(survival),
+        },
         "history": [
             {
                 "id": s.id,
@@ -83,14 +113,14 @@ def start_session(
     user: User = Depends(current_user),
     db: DBSession = Depends(get_session),
 ):
-    operations = list(dict.fromkeys(payload.operations))
+    operations = list(dict.fromkeys(payload.operations or OPERATIONS))
     invalid = [op for op in operations if op not in OPERATIONS]
     if invalid:
         raise HTTPException(status_code=422, detail=f"Operações inválidas: {invalid}")
     if payload.min_range >= payload.max_range:
         raise HTTPException(status_code=422, detail="O valor mínimo deve ser menor que o máximo")
 
-    count = 10 if payload.mode == "fixed10" else 30
+    count = payload.question_count if payload.mode == "fixed10" else 30
     session = MathSession(
         user_id=user.id,
         mode=payload.mode,
@@ -112,6 +142,7 @@ def start_session(
                     "operation": generated.operation,
                     "alternatives": generated.alternatives,
                     "magnitude": generated.magnitude,
+                    "operand_count": generated.operand_count,
                     "correct": generated.correct,
                 }
             ),
@@ -153,7 +184,11 @@ def answer(
     question.elapsed_ms = payload.elapsed_ms
     points = 0
     if correct:
-        base = BASE_POINTS.get(data["operation"], 10) + min(10, data["magnitude"] // 10)
+        base = (
+            BASE_POINTS.get(data["operation"], 10)
+            + min(10, data["magnitude"] // 10)
+            + (data.get("operand_count", 2) - 2) * 6
+        )
         seconds = payload.elapsed_ms / 1000
         speed = 0.3 + 0.7 * max(0.0, min(1.0, (15 - seconds) / 12))
         streak_bonus = 1 + min(0.5, session.current_streak * 0.1)

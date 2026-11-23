@@ -98,6 +98,7 @@ function renderCardGroups() {
             .map(
               (card) => `
             <div class="palette-card ${currentCard === card.id ? "selected" : ""}"
+                 style="--tile-color:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"
                  data-card-id="${card.id}" draggable="true" tabindex="0">
               <span class="dot" style="background:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"></span>
               <div>

@@ -1,0 +1,262 @@
+.app-shell,
+.auth-shell {
+  --accent-rule: 1px solid var(--divider);
+}
+
+.app-shell .panel,
+.app-shell .backlog,
+.app-shell .subject-panel,
+.app-shell .composer,
+.app-shell .library-section,
+.app-shell .card-picker,
+.app-shell .explainer,
+.app-shell .versions-section,
+.app-shell .setup-section,
+.app-shell .game-card,
+.app-shell .summary-card,
+.app-shell .auth-card,
+.app-shell .app-rail,
+.app-shell .empty-state,
+.app-shell details,
+.app-shell .note,
+.app-shell .version-card,
+.app-shell .stat,
+.app-shell .day-column,
+.app-shell .study-card,
+.app-shell .library-tile,
+.app-shell .subject-chip,
+.app-shell .step,
+.app-shell .example-dialog > div,
+.app-shell .help-item,
+.app-shell .callout,
+.app-shell .week-note,
+.app-shell .selected-subject,
+.app-shell .analysis,
+.app-shell .question-display,
+.app-shell .mode-card,
+.app-shell .palette-card,
+.app-shell .filter-chip,
+.app-shell .example,
+.app-shell .empty-hint,
+.app-shell .drop-zone,
+.app-shell .rail-user,
+.app-shell .selection-bar,
+.app-shell .rank,
+.app-shell .tag,
+.app-shell .btn,
+.app-shell .rail-nav a,
+.app-shell .rail-action,
+.app-shell input:not([type="checkbox"]),
+.app-shell select,
+.app-shell textarea,
+.auth-shell .auth-card,
+.auth-shell .value-icon,
+.auth-shell .tag,
+.auth-shell .btn,
+.auth-shell input:not([type="checkbox"]),
+.auth-shell select,
+.auth-shell textarea,
+.auth-theme {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app-shell .callout,
+.app-shell .week-note,
+.app-shell .selected-subject,
+.app-shell .analysis,
+.app-shell .example-dialog > div,
+.app-shell .help-item,
+.app-shell .question-display,
+.app-shell .rail-user,
+.app-shell .empty-state,
+.app-shell .empty-hint,
+.app-shell .drop-zone {
+  border-left: var(--accent-rule);
+}
+
+.app-shell .callout--warn {
+  border-left-color: var(--accent-line);
+}
+
+.app-shell .example-dialog > div.is-good {
+  border-left-color: var(--success);
+}
+
+.app-shell .subject-chip.is-selected {
+  border-left: 1px solid var(--primary);
+}
+
+.app-shell .selection-bar {
+  border-top: var(--border-thin);
+  background: var(--bg);
+}
+
+.app-shell .btn-primary,
+.app-shell .btn:hover,
+.app-shell .filter-chip.is-active,
+.app-shell .mode-card.selected,
+.auth-shell .btn-primary,
+.auth-shell .btn:hover,
+.auth-theme,
+.auth-theme:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--primary);
+}
+
+.app-shell .btn-success,
+.app-shell .btn-success:hover {
+  color: var(--success);
+}
+
+.app-shell .btn-danger,
+.app-shell .btn-danger:hover {
+  color: var(--danger);
+}
+
+.app-shell .filter-chip.is-active {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.app-shell input:not([type="checkbox"]),
+.app-shell select,
+.app-shell textarea,
+.auth-shell input:not([type="checkbox"]),
+.auth-shell select,
+.auth-shell textarea {
+  border-bottom: var(--border-thin);
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.app-shell input:hover,
+.app-shell select:hover,
+.app-shell textarea:hover,
+.auth-shell input:hover,
+.auth-shell select:hover,
+.auth-shell textarea:hover {
+  border-bottom-color: var(--divider-strong);
+}
+
+.app-shell input:focus,
+.app-shell select:focus,
+.app-shell textarea:focus,
+.auth-shell input:focus,
+.auth-shell select:focus,
+.auth-shell textarea:focus {
+  border-bottom-color: var(--primary);
+  box-shadow: none;
+}
+
+.app-shell .brand::before,
+.auth-shell .brand::before {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  color: var(--primary);
+}
+
+.app-shell .area-count,
+.app-shell .mode-badge,
+.app-shell .combo-badge,
+.app-shell .day-header small {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.app-shell .mode-badge {
+  color: var(--primary);
+}
+
+.app-shell .dot {
+  box-shadow: none;
+}
+
+.app-shell .step::before {
+  border-radius: 0;
+  background: transparent;
+}
+
+.app-shell .progress-track,
+.app-shell .progress-fill {
+  height: 1px;
+  border-radius: 0;
+}
+
+.app-shell .library-tile::before,
+.app-shell .study-card::before,
+.app-shell .palette-card::before {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  border-radius: 0;
+}
+
+.app-shell .stack > * + *,
+.app-shell .steps > * + *,
+.app-shell .version-list > * + *,
+.app-shell .setup-sections > * + *,
+.app-shell .subject-list > * + *,
+.app-shell .area-group + .area-group,
+.app-shell .cards-main > * + *,
+.app-shell .card-grid > * + *,
+.app-shell .study-card + .study-card,
+.app-shell .palette-card + .palette-card {
+  border-top: var(--border-thin);
+}
+
+.app-shell .stats-row > * + *,
+.app-shell .alternatives > * + *,
+.app-shell .mode-grid > * + *,
+.app-shell .week-grid > * + *,
+.app-shell .help-grid > * + * {
+  border-left: var(--border-thin);
+}
+
+.auth-shell .auth-aside {
+  border-right: var(--border-thin);
+  background: transparent;
+  color: var(--text);
+}
+
+.auth-shell .auth-aside .brand {
+  color: var(--text);
+}
+
+.auth-shell .auth-aside p,
+.auth-shell .auth-aside small {
+  color: var(--muted);
+}
+
+.auth-shell .value-list > * + * {
+  border-top: var(--border-thin);
+}
+
+.auth-shell .value-icon {
+  width: auto;
+  height: auto;
+}
+
+.skip-link {
+  border-radius: 0;
+}
+
+.app-shell #backlog-groups .palette-card::before,
+.app-shell #backlog-groups .palette-card:hover::before,
+.app-shell #backlog-groups .palette-card.selected::before {
+  background: var(--tile-color, var(--primary));
+}
+
+.app-shell .example-dialog > div.is-bad {
+  border-left-color: var(--danger);
+}
+
+.app-shell .callout--ai {
+  border-left-color: var(--blue);
+}

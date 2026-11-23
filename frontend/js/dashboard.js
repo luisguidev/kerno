@@ -78,6 +78,7 @@ function itemHtml(item) {
   const draggable = isPlanning() && !item.is_review;
   return `
     <div class="study-card ${item.is_review ? "review" : ""} ${item.completed ? "done" : ""}"
+         style="--tile-color:${escapeHtml(subject.color_hex || "#94a3b8")}"
          data-id="${item.id}" data-kind="${item.kind}"
          data-allocation-id="${item.allocation_id || ""}"
          draggable="${draggable}" tabindex="0">
@@ -277,8 +278,8 @@ function renderBacklog(cards) {
           .map(
             (card) => `
           <div class="palette-card ${state.selectedBacklogId === card.id ? "selected" : ""}"
+               style="--tile-color:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"
                data-card-id="${card.id}" draggable="${planning}" tabindex="0">
-            <span class="dot" style="background:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"></span>
             <div>
               <strong>${escapeHtml(card.title)}</strong>
               <small>${escapeHtml(card.subject?.name || "")}</small>

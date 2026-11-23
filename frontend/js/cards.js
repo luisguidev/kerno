@@ -54,6 +54,7 @@ function paletteHtml(selectedId, withActions = false) {
           .map(
             (subject) => `
           <div class="palette-card ${subject.id === selectedId ? "selected" : ""}"
+               style="--tile-color:${escapeHtml(subject.color_hex)}"
                data-subject-pick="${subject.id}" draggable="false" tabindex="0">
             <span class="dot" style="background:${escapeHtml(subject.color_hex)}"></span>
             <div>
@@ -129,6 +130,7 @@ function renderSubjects() {
         .map(
           (subject) => `
         <div class="subject-chip ${subject.id === selectedSubjectId ? "is-selected" : ""}"
+             style="--tile-color:${escapeHtml(subject.color_hex)}"
              data-subject-pick="${subject.id}" tabindex="0">
           <span class="dot" style="background:${escapeHtml(subject.color_hex)}"></span>
           <span class="chip-body">

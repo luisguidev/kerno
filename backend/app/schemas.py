@@ -144,9 +144,10 @@ class AnalysisResult(BaseModel):
 
 class MathStart(BaseModel):
     mode: str = Field(pattern=r"^(survival|fixed10)$")
-    operations: list[str] = Field(min_length=1)
-    min_range: int = Field(default=1, ge=0, le=9999)
-    max_range: int = Field(default=1000, ge=1, le=9999)
+    operations: Optional[list[str]] = Field(default=None)
+    question_count: int = Field(default=10, ge=1, le=100)
+    min_range: int = Field(default=1, ge=1, le=100)
+    max_range: int = Field(default=100, ge=1, le=100)
 
 
 class MathAnswer(BaseModel):
