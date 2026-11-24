@@ -8,7 +8,7 @@ from sqlmodel import select
 from ..auth import current_user, require_ai_user
 from ..config import AI_RATE_LIMIT_PER_HOUR, GEMINI_MODEL
 from ..database import get_session
-from ..models import AIAnalysis, FeynmanNote, StudyCard, Subject, User
+from ..models import AIAnalysis, Assunto, FeynmanNote, StudyCard, Subject, User
 from ..routes.cards import owned_card
 from ..schemas import AnalysisResult, NoteCreate, NoteOut
 from ..security import security_log
@@ -97,6 +97,8 @@ def analyze_note(
     if not card or card.user_id != user.id or not subject or subject.user_id != user.id:
         security_log("ai.analyze.denied", request=request, reason="card_not_owned")
         raise HTTPException(status_code=404, detail="Card da nota não encontrado")
+    assunto = db.get(Assunto, card.assunto_id) if card.assunto_id else None
+    assunto_name = assunto.name if assunto and assunto.user_id == user.id else "—"
     if not clean_fragment(note.content):
         raise HTTPException(status_code=422, detail="A explicação está vazia")
 
@@ -113,7 +115,10 @@ def analyze_note(
 
     try:
         result = get_provider().analyze(
-            title=card.title, subject=subject.name, content=note.content
+            topico=card.topico,
+            materia=subject.name,
+            assunto=assunto_name,
+            content=note.content,
         )
         if looks_like_prompt_leak(result):
             security_log("ai.prompt_leak_detected", request=request, user_id=user.id)

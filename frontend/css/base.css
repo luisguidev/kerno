@@ -71,8 +71,8 @@ svg {
 }
 
 :focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 3px;
+  outline: 1px solid var(--primary);
+  outline-offset: 4px;
 }
 
 ::selection {
@@ -129,7 +129,7 @@ svg {
   content: "";
   width: 18px;
   height: 2px;
-  background: var(--accent-line);
+  background: var(--color-title);
 }
 
 .muted {
@@ -150,6 +150,28 @@ svg {
 .prose {
   max-width: 68ch;
   line-height: 1.8;
+}
+
+.lede,
+.prose,
+.callout p,
+.callout--ai,
+.backlog > p,
+.backlog-note,
+.focus-note,
+.card-picker > p,
+.step,
+.example-dialog p,
+.help-item p,
+.field small,
+.value-list small,
+.auth-aside p,
+.tile-description,
+.analysis p,
+.modal-body p,
+.setup-section > p.muted,
+.summary-card > p.muted {
+  text-align: justify;
 }
 
 .empty-state {
@@ -239,50 +261,6 @@ textarea {
 
 form .form-actions {
   margin-top: 2px;
-}
-
-details {
-  border: var(--border-thin);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-details > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 13px 16px;
-  color: var(--text);
-  font-size: 0.86rem;
-  font-weight: 750;
-  cursor: pointer;
-  list-style: none;
-}
-
-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-details > summary::after {
-  content: "+";
-  color: var(--primary);
-  font-size: 1.1rem;
-  line-height: 1;
-}
-
-details[open] > summary::after {
-  content: "\2212";
-}
-
-details .details-body {
-  padding: 0 16px 16px;
-  border-top: var(--border-thin);
-  color: var(--muted);
-}
-
-details .details-body > * + * {
-  margin-top: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {

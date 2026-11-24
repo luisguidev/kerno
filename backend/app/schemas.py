@@ -79,9 +79,23 @@ class AreaOut(BaseModel):
     name: str
 
 
+class AssuntoCreate(BaseModel):
+    subject_id: int
+    name: str = Field(min_length=1, max_length=60)
+
+
+class AssuntoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    subject_id: int
+    name: str
+
+
 class CardCreate(BaseModel):
     subject_id: int
-    title: str = Field(min_length=1, max_length=160)
+    assunto_id: int
+    topico: str = Field(min_length=1, max_length=160)
     description: Optional[str] = Field(default=None, max_length=4000)
     difficulty: int = Field(default=3, ge=1, le=5)
     week_start: Optional[date] = None
@@ -90,7 +104,8 @@ class CardCreate(BaseModel):
 
 class CardUpdate(BaseModel):
     subject_id: Optional[int] = None
-    title: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    assunto_id: Optional[int] = None
+    topico: Optional[str] = Field(default=None, min_length=1, max_length=160)
     description: Optional[str] = Field(default=None, max_length=4000)
     difficulty: Optional[int] = Field(default=None, ge=1, le=5)
 
@@ -100,13 +115,15 @@ class CardOut(BaseModel):
 
     id: int
     subject_id: int
-    title: str
+    assunto_id: Optional[int] = None
+    topico: str
     description: Optional[str] = None
     status: str
     difficulty: int
     created_at: datetime
     updated_at: datetime
     subject: Optional[SubjectOut] = None
+    assunto: Optional[AssuntoOut] = None
     allocation_count: int = 0
 
 
@@ -137,9 +154,9 @@ class NoteOut(BaseModel):
 
 class AnalysisResult(BaseModel):
     score: float = Field(ge=0, le=10)
-    strengths: str = Field(max_length=4000)
-    improvements: str = Field(max_length=4000)
-    recommendations: str = Field(max_length=4000)
+    strengths: str
+    improvements: str
+    recommendations: str
 
 
 class MathStart(BaseModel):

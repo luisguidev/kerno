@@ -19,20 +19,15 @@
     <aside class="app-rail" aria-label="Navegação principal">
       <a class="brand" href="index.html">kerno</a>
       <nav class="rail-nav">
-        <a href="index.html"><span class="nav-mark">01</span><span>Painel</span></a>
-        <a href="cards.html"><span class="nav-mark">02</span><span>Cards</span></a>
-        <a href="feynman.html"><span class="nav-mark">03</span><span>Feynman</span></a>
-        <a href="math.html"><span class="nav-mark">04</span><span>Cálculo</span></a>
+        <a href="index.html">Painel</a>
+        <a href="cards.html">Cards</a>
+        <a href="feynman.html">Feynman</a>
+        <a href="math.html">Cálculo</a>
       </nav>
       <div class="rail-foot">
-        <button class="rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
+        <button class="btn btn-secondary rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
           <span class="rail-action__icon" data-theme-icon>☾</span>
           <span class="rail-action__label">Tema</span>
-        </button>
-        <div class="rail-user" id="user-label">Carregando...</div>
-        <button class="rail-action" type="button" data-logout>
-          <span class="rail-action__icon" aria-hidden="true">↪</span>
-          <span class="rail-action__label">Sair</span>
         </button>
       </div>
     </aside>
@@ -41,7 +36,9 @@
       <header class="app-topbar">
         <div class="topbar__crumb">Estudo <span>/</span> <strong data-crumb-current>Feynman</strong></div>
         <div class="topbar__actions">
-          <a class="btn btn-small" href="cards.html">Ver cards</a>
+          <a class="btn btn-small btn-secondary" href="cards.html">Ver cards</a>
+          <span class="topbar-user" id="user-label">Carregando...</span>
+          <button class="btn btn-small btn-danger" type="button" data-logout>Sair</button>
         </div>
       </header>
 
@@ -51,7 +48,7 @@
             <p class="eyebrow">Aprenda ensinando</p>
             <h1 class="page-title">Regra de Feynman.</h1>
             <p class="lede">
-              Você só entendeu um assunto quando consegue explicá-lo com palavras simples para
+              Você só entendeu um tópico quando consegue explicá-lo com palavras simples para
               alguém que nunca o viu. Escolha um card da lateral, escreva como se estivesse
               conversando com um amigo do ensino fundamental e salve. Onde você travar, onde
               precisar de um termo técnico ou onde a frase ficar confusa, está exatamente o ponto

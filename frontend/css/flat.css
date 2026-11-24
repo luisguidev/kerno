@@ -17,9 +17,7 @@
 .app-shell .auth-card,
 .app-shell .app-rail,
 .app-shell .empty-state,
-.app-shell details,
 .app-shell .note,
-.app-shell .version-card,
 .app-shell .stat,
 .app-shell .day-column,
 .app-shell .study-card,
@@ -29,7 +27,6 @@
 .app-shell .example-dialog > div,
 .app-shell .help-item,
 .app-shell .callout,
-.app-shell .week-note,
 .app-shell .selected-subject,
 .app-shell .analysis,
 .app-shell .question-display,
@@ -39,11 +36,10 @@
 .app-shell .example,
 .app-shell .empty-hint,
 .app-shell .drop-zone,
-.app-shell .rail-user,
-.app-shell .selection-bar,
 .app-shell .rank,
 .app-shell .tag,
 .app-shell .btn,
+.app-shell .modal-close,
 .app-shell .rail-nav a,
 .app-shell .rail-action,
 .app-shell input:not([type="checkbox"]),
@@ -63,18 +59,30 @@
   box-shadow: none;
 }
 
+.app-shell .rail-nav a + a {
+  border-top: var(--border-thin);
+}
+
 .app-shell .callout,
-.app-shell .week-note,
 .app-shell .selected-subject,
 .app-shell .analysis,
 .app-shell .example-dialog > div,
 .app-shell .help-item,
 .app-shell .question-display,
-.app-shell .rail-user,
 .app-shell .empty-state,
 .app-shell .empty-hint,
 .app-shell .drop-zone {
   border-left: var(--accent-rule);
+}
+
+.app-shell .selected-subject,
+.app-shell .drop-zone {
+  border-left-color: var(--tile-color, var(--divider));
+}
+
+.app-shell .selected-subject.drag-over,
+.app-shell .drop-zone.drag-over {
+  opacity: 0.68;
 }
 
 .app-shell .callout--warn {
@@ -86,40 +94,59 @@
 }
 
 .app-shell .subject-chip.is-selected {
-  border-left: 1px solid var(--primary);
-}
-
-.app-shell .selection-bar {
-  border-top: var(--border-thin);
-  background: var(--bg);
+  border-left: 1px solid var(--tile-color, var(--primary));
 }
 
 .app-shell .btn-primary,
-.app-shell .btn:hover,
-.app-shell .filter-chip.is-active,
-.app-shell .mode-card.selected,
-.auth-shell .btn-primary,
-.auth-shell .btn:hover,
-.auth-theme,
-.auth-theme:hover {
-  border-color: transparent;
-  background: transparent;
+.auth-shell .btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.app-shell .btn-primary:hover,
+.auth-shell .btn-primary:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+  opacity: 0.82;
+}
+
+.app-shell .btn-secondary,
+.auth-shell .btn-secondary {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.app-shell .btn-secondary:hover,
+.auth-shell .btn-secondary:hover {
   color: var(--primary);
 }
 
-.app-shell .btn-success,
-.app-shell .btn-success:hover {
-  color: var(--success);
+.app-shell .btn-tertiary,
+.auth-shell .btn-tertiary {
+  color: var(--primary);
+  text-decoration: none;
 }
 
 .app-shell .btn-danger,
-.app-shell .btn-danger:hover {
+.auth-shell .btn-danger {
   color: var(--danger);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
 }
 
-.app-shell .filter-chip.is-active {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.app-shell .btn-danger:hover,
+.auth-shell .btn-danger:hover {
+  color: var(--danger);
+  opacity: 0.9;
+}
+
+.app-shell .filter-chip.is-active,
+.auth-shell .filter-chip.is-active {
+  color: var(--primary);
+  text-decoration-thickness: 2px;
 }
 
 .app-shell input:not([type="checkbox"]),
@@ -170,6 +197,53 @@
   background: transparent;
 }
 
+.app-shell .tree-toggle {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-shell .tree-toggle:hover {
+  color: var(--text);
+}
+
+.app-shell .tree-chevron {
+  width: 10px;
+  color: var(--primary);
+  font-size: 0.75rem;
+}
+
+.app-shell .tree-node--subject {
+  margin-bottom: 6px;
+}
+
+.app-shell .tree-node--assunto-title {
+  margin-top: 8px;
+  font-size: 0.68rem;
+}
+
+.app-shell .tree-children {
+  margin-left: 5px;
+  padding-left: 12px;
+  border-left: var(--border-thin);
+}
+
+.app-shell .tree-children--cards .palette-card {
+  padding-left: 10px;
+}
+
+.app-shell .tree-children--cards .palette-card::before {
+  left: -12px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--divider);
+}
+
 .app-shell .mode-badge {
   color: var(--primary);
 }
@@ -178,15 +252,19 @@
   box-shadow: none;
 }
 
+.app-shell .color-swatch {
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+.app-shell .color-swatch.selected {
+  outline: 1px solid var(--divider);
+  outline-offset: 3px;
+}
+
 .app-shell .step::before {
   border-radius: 0;
   background: transparent;
-}
-
-.app-shell .progress-track,
-.app-shell .progress-fill {
-  height: 1px;
-  border-radius: 0;
 }
 
 .app-shell .library-tile::before,
@@ -249,7 +327,13 @@
 
 .app-shell #backlog-groups .palette-card::before,
 .app-shell #backlog-groups .palette-card:hover::before,
-.app-shell #backlog-groups .palette-card.selected::before {
+.app-shell #backlog-groups .palette-card.selected::before,
+.app-shell #card-groups .palette-card::before,
+.app-shell #card-groups .palette-card:hover::before,
+.app-shell #card-groups .palette-card.selected::before,
+#c-subject-picker .palette-card::before,
+#c-subject-picker .palette-card:hover::before,
+#c-subject-picker .palette-card.selected::before {
   background: var(--tile-color, var(--primary));
 }
 
@@ -257,6 +341,68 @@
   border-left-color: var(--danger);
 }
 
+.app-shell .mode-card:hover,
+.app-shell .mode-record,
+.app-shell .round-stepper,
+.app-shell .alternative.correct,
+.app-shell .alternative.wrong {
+  background: transparent;
+}
+
 .app-shell .callout--ai {
   border-left-color: var(--blue);
+}
+
+.app-shell .palette-card:hover,
+.app-shell .subject-chip:hover,
+.app-shell .mode-card:hover {
+  background: transparent;
+  opacity: 0.72;
+}
+
+.app-shell .mode-card.btn-secondary {
+  text-decoration: none;
+}
+
+.app-shell .mode-card strong,
+.app-shell .mode-card.selected strong {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.app-shell .mode-card.selected strong {
+  color: var(--primary);
+  text-decoration-thickness: 2px;
+}
+
+h1,
+h2,
+h3,
+h4,
+.area-title,
+.page-help > strong,
+.callout > strong,
+.example-dialog > div > strong,
+.step > strong,
+.value-list strong {
+  color: var(--text);
+}
+
+.eyebrow {
+  color: var(--color-title);
+}
+
+.library-tile h3,
+.library-tile h3 * {
+  color: var(--text);
+}
+
+@media (max-width: 900px) {
+  .app-shell .rail-nav a + a {
+    border-top: 0;
+    border-left: var(--border-thin);
+    padding-top: 10px;
+    padding-left: 12px;
+  }
 }

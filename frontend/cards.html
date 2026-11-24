@@ -19,20 +19,15 @@
     <aside class="app-rail" aria-label="Navegação principal">
       <a class="brand" href="index.html">kerno</a>
       <nav class="rail-nav">
-        <a href="index.html"><span class="nav-mark">01</span><span>Painel</span></a>
-        <a href="cards.html"><span class="nav-mark">02</span><span>Cards</span></a>
-        <a href="feynman.html"><span class="nav-mark">03</span><span>Feynman</span></a>
-        <a href="math.html"><span class="nav-mark">04</span><span>Cálculo</span></a>
+        <a href="index.html">Painel</a>
+        <a href="cards.html">Cards</a>
+        <a href="feynman.html">Feynman</a>
+        <a href="math.html">Cálculo</a>
       </nav>
       <div class="rail-foot">
-        <button class="rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
+        <button class="btn btn-secondary rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
           <span class="rail-action__icon" data-theme-icon>☾</span>
           <span class="rail-action__label">Tema</span>
-        </button>
-        <div class="rail-user" id="user-label">Carregando...</div>
-        <button class="rail-action" type="button" data-logout>
-          <span class="rail-action__icon" aria-hidden="true">↪</span>
-          <span class="rail-action__label">Sair</span>
         </button>
       </div>
     </aside>
@@ -41,7 +36,9 @@
       <header class="app-topbar">
         <div class="topbar__crumb">Estudo <span>/</span> <strong data-crumb-current>Cards</strong></div>
         <div class="topbar__actions">
-          <a class="btn btn-small" href="index.html">Ver semana</a>
+          <a class="btn btn-small btn-secondary" href="index.html">Ver semana</a>
+          <span class="topbar-user" id="user-label">Carregando...</span>
+          <button class="btn btn-small btn-danger" type="button" data-logout>Sair</button>
         </div>
       </header>
 
@@ -52,8 +49,8 @@
             <h1 class="page-title">Fichas que viram estudo.</h1>
             <p class="lede">
               Aqui nascem as matérias e os tópicos que você quer dominar. Pense em um card como
-              uma ficha pequena e autosuficiente: um título claro, a matéria à qual pertence, uma
-              descrição ou link da aula e um nível de dificuldade. Um card recém-criado fica na
+              uma ficha pequena e autosuficiente: um tópico claro, o assunto e a matéria aos quais
+              pertence, uma descrição ou link da aula e um nível de dificuldade. Um card recém-criado fica na
               fila; quando você o coloca em um dia no Painel, ele entra na rotina, passa a
               &ldquo;em andamento&rdquo; quando você marca o estudo e chega a &ldquo;dominado&rdquo;
               depois que a revisão é concluída.
@@ -68,20 +65,21 @@
           </aside>
         </header>
 
-        <section class="panel help-card">
+        <section class="panel">
           <p class="eyebrow">Antes de criar</p>
           <h2>O que faz um bom card?</h2>
           <p class="muted prose">
             Um bom card responde a uma pergunta específica e pode ser entendido sem contexto
-            extra. &ldquo;Derivadas da função exponencial&rdquo; é um título útil;
+            extra. &ldquo;Derivadas da função exponencial&rdquo; é um tópico útil;
             &ldquo;Matemática&rdquo; é amplo demais. A dificuldade não muda o conteúdo &mdash;
             ela só ajuda você a escolher por onde começar quando a semana estiver apertada.
           </p>
           <div class="steps">
             <div class="step" data-step="1"><strong>Escolha a matéria</strong> na lista abaixo. Se ainda não existir, crie uma com &ldquo;Nova matéria&rdquo;. Áreas parecidas são unificadas automaticamente.</div>
-            <div class="step" data-step="2"><strong>Descreva o tópico</strong> no campo Título, como se estivesse nomeando uma pasta de estudos.</div>
-            <div class="step" data-step="3"><strong>Adicione contexto</strong> na descrição: uma definição curta, o link da aula ou o que você quer conseguir explicar no final.</div>
-            <div class="step" data-step="4"><strong>Crie o card</strong> e vá ao Painel para alocá-lo. O status é controlado pelo sistema.</div>
+            <div class="step" data-step="2"><strong>Escolha o assunto</strong> da matéria selecionada. Se ainda não existir, crie um ao lado de “Nova matéria”.</div>
+            <div class="step" data-step="3"><strong>Descreva o tópico</strong>, como se estivesse nomeando uma pasta de estudos.</div>
+            <div class="step" data-step="4"><strong>Adicione contexto</strong> na descrição: uma definição curta, o link da aula ou o que você quer conseguir explicar no final.</div>
+            <div class="step" data-step="5"><strong>Crie o card</strong> e vá ao Painel para alocá-lo. O status é controlado pelo sistema.</div>
           </div>
         </section>
 
@@ -101,15 +99,24 @@
                   <h2>Novo card</h2>
                   <p>O caminho é: <strong>fila &rarr; em andamento &rarr; dominado</strong>.</p>
                 </div>
-                <button class="btn" id="new-subject" type="button">+ Nova matéria</button>
+                <div class="form-actions">
+                  <button class="btn btn-secondary" id="new-subject" type="button">+ Nova matéria</button>
+                  <button class="btn btn-secondary" id="new-assunto" type="button" disabled>+ Criar assunto</button>
+                </div>
               </div>
               <div id="selected-subject" class="selected-subject">
                 <span class="placeholder">Selecione uma matéria na lista para começar.</span>
               </div>
               <form id="card-form" class="form-grid composer-grid" style="margin-top:14px">
                 <div class="field">
-                  <label for="card-title">Título</label>
-                  <input id="card-title" name="title" placeholder="Ex.: Área do retângulo" required>
+                  <label for="card-assunto">Assunto</label>
+                  <select id="card-assunto" name="assunto_id" disabled>
+                    <option value="">Escolha uma matéria</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="card-topico">Tópico</label>
+                  <input id="card-topico" name="topico" placeholder="Ex.: Área do retângulo" required>
                 </div>
                 <div class="field">
                   <label for="card-difficulty">Dificuldade</label>

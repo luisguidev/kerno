@@ -4,7 +4,7 @@ from sqlmodel import select
 
 from ..auth import current_user
 from ..database import get_session
-from ..models import Allocation, ReviewCompletion, StudyCard, Subject, User
+from ..models import Allocation, Assunto, ReviewCompletion, StudyCard, Subject, User
 from ..schemas import AllocationCreate, AllocationMove
 from ..services.mastery import refresh_card_status
 from ..timeutil import (
@@ -83,7 +83,13 @@ def allocate_card(
 
 
 def _day_items(
-    db: DBSession, user_id: int, week, cards: dict, subjects: dict, completed: set
+    db: DBSession,
+    user_id: int,
+    week,
+    cards: dict,
+    subjects: dict,
+    assuntos: dict,
+    completed: set,
 ) -> tuple[list, int]:
     days = [{"day": i, "label": DAY_LABELS[i], "items": []} for i in range(7)]
     state = week_state(week)
@@ -105,11 +111,12 @@ def _day_items(
                     "kind": "study",
                     "allocation_id": allocation.id,
                     "card_id": card.id,
-                    "title": card.title,
+                    "topico": card.topico,
                     "description": card.description,
                     "status": card.status,
                     "difficulty": card.difficulty,
                     "subject": subjects.get(card.subject_id),
+                    "assunto": assuntos.get(card.assunto_id),
                     "position_order": allocation.position_order,
                     "studied_at": (
                         allocation.studied_at.isoformat()
@@ -146,11 +153,12 @@ def _day_items(
                 "source_allocation_id": primary.id,
                 "source_allocation_ids": [item.id for item in sources],
                 "card_id": card.id,
-                "title": card.title,
+                "topico": card.topico,
                 "description": card.description,
                 "status": card.status,
                 "difficulty": card.difficulty,
                 "subject": subjects.get(card.subject_id),
+                "assunto": assuntos.get(card.assunto_id),
                 "position_order": primary.position_order,
                 "studied_at": None,
                 "is_review": True,
@@ -192,6 +200,12 @@ def get_week(
             select(Subject).where(Subject.user_id == user.id)
         ).all()
     }
+    assuntos = {
+        assunto.id: {"id": assunto.id, "subject_id": assunto.subject_id, "name": assunto.name}
+        for assunto in db.exec(
+            select(Assunto).where(Assunto.user_id == user.id)
+        ).all()
+    }
     completions = {
         (item.source_allocation_id, item.review_week)
         for item in db.exec(
@@ -201,7 +215,7 @@ def get_week(
             )
         ).all()
     }
-    days, total = _day_items(db, user.id, week, cards, subjects, completions)
+    days, total = _day_items(db, user.id, week, cards, subjects, assuntos, completions)
     return {
         "week_start": week.isoformat(),
         "week_end": week_range(week)[1].isoformat(),
@@ -217,7 +231,8 @@ def create_allocation(
     user: User = Depends(current_user),
     db: DBSession = Depends(get_session),
 ):
-    return allocate_card(db, user, payload.card_id, payload.week_start, payload.assigned_day)
+    allocate_card(db, user, payload.card_id, payload.week_start, payload.assigned_day)
+    return {"ok": True}
 
 
 def _reindex(db: DBSession, items: list[Allocation]) -> None:

@@ -18,7 +18,7 @@ from .config import (
     should_setup_database,
 )
 from .database import create_db_and_tables
-from .routes import areas, cards, feynman, math_game, subjects, weeks
+from .routes import areas, assuntos, cards, feynman, math_game, subjects, weeks
 from .security import security_log
 
 logging.basicConfig(
@@ -62,6 +62,7 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(areas.router)
 app.include_router(subjects.router)
+app.include_router(assuntos.router)
 app.include_router(cards.router)
 app.include_router(weeks.router)
 app.include_router(feynman.notes_router)

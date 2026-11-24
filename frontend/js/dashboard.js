@@ -18,7 +18,25 @@ const state = {
   selectedBacklogId: null,
   backlogArea: "all",
   backlogQuery: "",
+  collapsedSubjects: readTreeState("kerno.backlog.subjects.collapsed"),
+  collapsedAssuntos: readTreeState("kerno.backlog.assuntos.collapsed"),
 };
+
+function readTreeState(key) {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(key) || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveTreeState(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(Array.from(value)));
+  } catch {
+    return;
+  }
+}
 
 const params = new URLSearchParams(location.search);
 const requestedWeek = params.get("week");
@@ -82,10 +100,10 @@ function itemHtml(item) {
          data-id="${item.id}" data-kind="${item.kind}"
          data-allocation-id="${item.allocation_id || ""}"
          draggable="${draggable}" tabindex="0">
-      <strong>${escapeHtml(item.title)}</strong>
+      <strong>${escapeHtml(item.topico)}</strong>
       <div class="card-subject">
         <span class="dot" style="background:${escapeHtml(subject.color_hex || "#94a3b8")}"></span>
-        ${escapeHtml(subject.name || "")}
+        ${escapeHtml(subject.name || "")}${item.assunto?.name ? ` · ${escapeHtml(item.assunto.name)}` : ""}
       </div>
       ${tags.join("")}
     </div>`;
@@ -220,7 +238,7 @@ function renderBacklogFilters(cards) {
   root.innerHTML = options
     .map(
       (option) => `
-      <button type="button" class="filter-chip ${state.backlogArea === option.key ? "is-active" : ""}"
+      <button type="button" class="btn btn-secondary filter-chip ${state.backlogArea === option.key ? "is-active" : ""}"
               data-backlog-area="${escapeHtml(option.key)}" aria-pressed="${state.backlogArea === option.key}">
         ${escapeHtml(option.label)}
       </button>`
@@ -237,7 +255,7 @@ function renderBacklogFilters(cards) {
 function renderBacklog(cards) {
   const notice = document.getElementById("backlog-notice");
   const planning = isPlanning();
-  notice.className = planning ? "muted" : "callout callout--warn";
+  notice.className = planning ? "prose muted" : "prose callout callout--warn";
   notice.innerHTML = planning
     ? "Selecione um card e clique em um dia da grade, ou arraste-o até lá. O mesmo card pode ir a vários dias."
     : "O planejamento só acontece na semana atual. Use o botão “Hoje” no cabeçalho para liberar a edição.";
@@ -248,7 +266,8 @@ function renderBacklog(cards) {
   const visible = cards.filter((card) => {
     const area = card.subject?.area || "Sem área";
     const matchesArea = state.backlogArea === "all" || area === state.backlogArea;
-    const haystack = `${card.title} ${card.subject?.name || ""} ${area}`.toLocaleLowerCase("pt-BR");
+    const haystack = `${card.topico} ${card.subject?.name || ""} ${card.assunto?.name || ""} ${area}`
+      .toLocaleLowerCase("pt-BR");
     return matchesArea && (!query || haystack.includes(query));
   });
 
@@ -260,37 +279,94 @@ function renderBacklog(cards) {
     return;
   }
 
-  const groups = new Map();
+  const subjectTree = new Map();
   visible.forEach((card) => {
-    const area = card.subject?.area || "Sem área";
-    if (!groups.has(area)) groups.set(area, []);
-    groups.get(area).push(card);
+    const subjectId = card.subject_id || 0;
+    const assuntoId = card.assunto?.id || 0;
+    if (!subjectTree.has(subjectId)) {
+      subjectTree.set(subjectId, {
+        id: subjectId,
+        name: card.subject?.name || "Sem matéria",
+        color: card.subject?.color_hex || "#94a3b8",
+        assuntos: new Map(),
+      });
+    }
+    const subject = subjectTree.get(subjectId);
+    if (!subject.assuntos.has(assuntoId)) {
+      subject.assuntos.set(assuntoId, {
+        id: assuntoId,
+        name: card.assunto?.name || "Sem assunto",
+        cards: [],
+      });
+    }
+    subject.assuntos.get(assuntoId).cards.push(card);
   });
-  root.innerHTML = Array.from(groups.entries())
-    .map(
-      ([area, items]) => `
-      <div class="area-group">
-        <div class="area-title">
-          <span class="area-dot" style="background:${escapeHtml(items[0].subject?.color_hex || "#94a3b8")}"></span>
-          ${escapeHtml(area)} <span class="area-count">${items.length}</span>
-        </div>
-        ${items
-          .map(
-            (card) => `
-          <div class="palette-card ${state.selectedBacklogId === card.id ? "selected" : ""}"
-               style="--tile-color:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"
-               data-card-id="${card.id}" draggable="${planning}" tabindex="0">
-            <div>
-              <strong>${escapeHtml(card.title)}</strong>
-              <small>${escapeHtml(card.subject?.name || "")}</small>
-              ${card.weekCount ? `<small class="schedule-count">${card.weekCount} agendamento${card.weekCount > 1 ? "s" : ""} nesta semana</small>` : ""}
-            </div>
-          </div>`
-          )
-          .join("")}
-      </div>`
-    )
+
+  const cardHtml = (card) => `
+    <div class="palette-card ${state.selectedBacklogId === card.id ? "selected" : ""}"
+         style="--tile-color:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"
+         data-card-id="${card.id}" draggable="${planning}" tabindex="0">
+      <div>
+        <strong>${escapeHtml(card.topico)}</strong>
+        <small>${escapeHtml(card.subject?.name || "")}${card.assunto?.name ? ` · ${escapeHtml(card.assunto.name)}` : ""}</small>
+        ${card.weekCount ? `<small class="schedule-count">${card.weekCount} agendamento${card.weekCount > 1 ? "s" : ""} nesta semana</small>` : ""}
+      </div>
+    </div>`;
+
+  root.innerHTML = Array.from(subjectTree.values())
+    .map((subject) => {
+      const subjectOpen = !state.collapsedSubjects.has(subject.id);
+      const subjectCount = Array.from(subject.assuntos.values()).reduce(
+        (sum, assunto) => sum + assunto.cards.length,
+        0
+      );
+      return `
+      <div class="area-group tree-group">
+        <button class="area-title tree-toggle tree-node--subject" type="button"
+                data-tree-toggle="subject" data-tree-id="${subject.id}"
+                aria-expanded="${subjectOpen}"
+                style="--tile-color:${escapeHtml(subject.color)}">
+          <span class="tree-chevron">${subjectOpen ? "▾" : "▸"}</span>
+          <span class="area-dot" style="background:${escapeHtml(subject.color)}"></span>
+          ${escapeHtml(subject.name)} <span class="area-count">${subjectCount}</span>
+        </button>
+        ${subjectOpen
+          ? `<div class="tree-children">
+              ${Array.from(subject.assuntos.values())
+                .map((assunto) => {
+                  const assuntoOpen = !state.collapsedAssuntos.has(assunto.id);
+                  return `
+                  <div class="tree-node tree-node--assunto">
+                    <button class="area-title tree-toggle tree-node--assunto-title" type="button"
+                            data-tree-toggle="assunto" data-tree-id="${assunto.id}"
+                            aria-expanded="${assuntoOpen}">
+                      <span class="tree-chevron">${assuntoOpen ? "▾" : "▸"}</span>
+                      ${escapeHtml(assunto.name)} <span class="area-count">${assunto.cards.length}</span>
+                    </button>
+                    ${assuntoOpen ? `<div class="tree-children tree-children--cards">${assunto.cards.map(cardHtml).join("")}</div>` : ""}
+                  </div>`;
+                })
+                .join("")}
+            </div>`
+          : ""}
+      </div>`;
+    })
     .join("");
+
+  root.querySelectorAll("[data-tree-toggle]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const kind = button.dataset.treeToggle;
+      const id = Number(button.dataset.treeId);
+      const collapsed = kind === "subject" ? state.collapsedSubjects : state.collapsedAssuntos;
+      if (collapsed.has(id)) collapsed.delete(id);
+      else collapsed.add(id);
+      saveTreeState(
+        kind === "subject" ? "kerno.backlog.subjects.collapsed" : "kerno.backlog.assuntos.collapsed",
+        collapsed
+      );
+      renderBacklog(cards);
+    });
+  });
 
   if (!planning) return;
   root.querySelectorAll(".palette-card").forEach((element) => {
@@ -328,21 +404,39 @@ async function openItem(id, kind) {
   const isReview = kind === "review";
   const editable = isPlanning() && !isReview;
   const subjects = await api("/api/subjects").catch(() => []);
+  const initialSubjectId = item.subject?.id || subjects[0]?.id || null;
+  const assuntos = initialSubjectId
+    ? await api(`/api/assuntos?subject_id=${initialSubjectId}`).catch(() => [])
+    : [];
   const subjectOptions = subjects
     .map(
       (subject) =>
-        `<option value="${subject.id}" ${subject.id === item.subject?.id ? "selected" : ""}>${escapeHtml(subject.name)}</option>`
+        `<option value="${subject.id}" ${subject.id === initialSubjectId ? "selected" : ""}>${escapeHtml(subject.name)}</option>`
     )
     .join("");
+  const assuntoOptionsHtml = (items, selectedId) =>
+    items.length
+      ? items
+          .map(
+            (assunto) =>
+              `<option value="${assunto.id}" ${assunto.id === selectedId ? "selected" : ""}>${escapeHtml(assunto.name)}</option>`
+          )
+          .join("")
+      : '<option value="">Sem assunto</option>';
+  const assuntoOptions = assuntoOptionsHtml(assuntos, item.assunto?.id || null);
 
   const body = `
     <div class="field">
-      <label for="m-title">Título</label>
-      <input id="m-title" value="${escapeHtml(item.title)}" ${editable ? "" : "disabled"}>
-    </div>
-    <div class="field">
       <label for="m-subject">Matéria</label>
       <select id="m-subject" ${editable ? "" : "disabled"}>${subjectOptions}</select>
+    </div>
+    <div class="field">
+      <label for="m-assunto">Assunto</label>
+      <select id="m-assunto" ${editable ? "" : "disabled"}>${assuntoOptions}</select>
+    </div>
+    <div class="field">
+      <label for="m-topico">Tópico</label>
+      <input id="m-topico" value="${escapeHtml(item.topico)}" ${editable ? "" : "disabled"}>
     </div>
     <div class="field">
       <label for="m-description">Descrição</label>
@@ -359,8 +453,8 @@ async function openItem(id, kind) {
     </div>
     <div class="form-actions">
       ${editable ? '<button class="btn btn-primary" id="m-save" type="button">Salvar</button>' : ""}
-      <button class="btn" id="m-feynman" type="button">Regra de Feynman</button>
-      ${editable ? `<button class="btn btn-success" id="m-studied" type="button">${item.completed ? "Desmarcar estudo" : "Marcar como estudado"}</button>` : ""}
+      <button class="btn btn-secondary" id="m-feynman" type="button">Regra de Feynman</button>
+      ${editable ? `<button class="btn btn-secondary" id="m-studied" type="button">${item.completed ? "Desmarcar estudo" : "Marcar como estudado"}</button>` : ""}
       ${editable ? '<button class="btn btn-danger" id="m-delete" type="button">Devolver à fila</button>' : ""}
     </div>
     ${editable ? `
@@ -369,21 +463,27 @@ async function openItem(id, kind) {
         <label for="m-day">Mover para outro dia</label>
         <div class="form-actions">
           <select id="m-day">${dayOptions}</select>
-          <button class="btn" id="m-move" type="button">Mover</button>
+          <button class="btn btn-secondary" id="m-move" type="button">Mover</button>
         </div>
       </div>` : ""}
     ${isReview ? `
       <div class="modal-divider"></div>
       ${item.review_count > 1 ? `<p class="muted">Esta revisão reúne ${item.review_count} estudos do mesmo card. Concluí-la marca todos como revisados.</p>` : ""}
       <div class="form-actions">
-        <button class="btn ${item.completed ? "" : "btn-success"}" id="m-review" type="button">
+        <button class="btn btn-secondary" id="m-review" type="button">
           ${item.completed ? "Desfazer revisão" : "Marcar revisão como feita"}
         </button>
       </div>` : ""}`;
 
-  openModal(item.title, body, (root, close) => {
+  openModal(item.topico, body, (root, close) => {
     const daySelect = root.querySelector("#m-day");
     if (daySelect) daySelect.value = String(findDay(item));
+    const subjectSelect = root.querySelector("#m-subject");
+    const assuntoSelect = root.querySelector("#m-assunto");
+    subjectSelect?.addEventListener("change", async () => {
+      const options = await api(`/api/assuntos?subject_id=${subjectSelect.value}`).catch(() => []);
+      assuntoSelect.innerHTML = assuntoOptionsHtml(options, null);
+    });
 
     root.querySelector("#m-feynman").addEventListener("click", () => {
       location.href = `feynman.html?card=${item.card_id}`;
@@ -400,19 +500,24 @@ async function openItem(id, kind) {
       }
     };
 
-    root.querySelector("#m-save")?.addEventListener("click", () =>
+    root.querySelector("#m-save")?.addEventListener("click", () => {
+      if (!assuntoSelect.value) {
+        toast("Escolha um assunto", "error");
+        return;
+      }
       run(
         () => api(`/api/cards/${item.card_id}`, {
           method: "PATCH",
           body: {
-            title: root.querySelector("#m-title").value,
-            subject_id: Number(root.querySelector("#m-subject").value),
+            topico: root.querySelector("#m-topico").value,
+            subject_id: Number(subjectSelect.value),
+            assunto_id: Number(assuntoSelect.value),
             description: root.querySelector("#m-description").value,
           },
         }),
         "Card atualizado"
-      )
-    );
+      );
+    });
 
     root.querySelector("#m-studied")?.addEventListener("click", () =>
       run(

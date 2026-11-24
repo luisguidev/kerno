@@ -60,7 +60,8 @@ def records_for(db: DBSession, user_id: int) -> dict:
         session_id: count
         for session_id, count in db.exec(
             select(MathQuestion.session_id, func.count(MathQuestion.id))
-            .where(MathQuestion.chosen_index.is_not(None))
+            .join(MathSession, MathQuestion.session_id == MathSession.id)
+            .where(MathSession.user_id == user_id, MathQuestion.chosen_index.is_not(None))
             .group_by(MathQuestion.session_id)
         ).all()
     }

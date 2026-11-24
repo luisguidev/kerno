@@ -4,7 +4,7 @@ from sqlmodel import select
 
 from ..auth import current_user
 from ..database import get_session
-from ..models import StudyCard, Subject, User
+from ..models import Assunto, StudyCard, Subject, User
 from ..schemas import SubjectCreate, SubjectOut, SubjectUpdate
 from ..services.areas import resolve_area_name
 
@@ -62,6 +62,16 @@ def update_subject(
     values = payload.model_dump(exclude_unset=True)
     if "area" in values:
         values["area"] = resolve_area_name(db, user.id, values["area"])
+    if "name" in values:
+        exists = db.exec(
+            select(Subject).where(
+                Subject.user_id == user.id,
+                Subject.name == values["name"],
+                Subject.id != subject_id,
+            )
+        ).first()
+        if exists:
+            raise HTTPException(status_code=409, detail="Já existe uma matéria com esse nome")
     for field, value in values.items():
         setattr(subject, field, value)
     db.add(subject)
@@ -82,6 +92,10 @@ def delete_subject(
         raise HTTPException(
             status_code=409, detail="Exclua os cards desta matéria antes de excluí-la"
         )
+    for assunto in db.exec(
+        select(Assunto).where(Assunto.subject_id == subject_id)
+    ).all():
+        db.delete(assunto)
     db.delete(subject)
     db.commit()
     return {"ok": True}

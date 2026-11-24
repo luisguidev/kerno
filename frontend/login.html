@@ -15,7 +15,7 @@
 </head>
 <body class="auth-page">
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
-  <button class="btn btn-small auth-theme" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
+  <button class="btn btn-small btn-tertiary auth-theme" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
     <span data-theme-icon>☾</span><span class="sr-only">Alternar tema</span>
   </button>
 
@@ -75,7 +75,7 @@
             <label for="login-password">Senha</label>
             <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Sua senha" required>
           </div>
-          <button class="btn btn-primary auth-submit" type="submit">Entrar no Kerno</button>
+          <button class="btn btn-primary" type="submit">Entrar no Kerno</button>
         </form>
 
         <form class="auth-form stack hidden" id="register-form">
@@ -94,16 +94,16 @@
             <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Pelo menos 6 caracteres" required>
             <small>Escolha uma senha que você não use em outros sites.</small>
           </div>
-          <button class="btn btn-primary auth-submit" type="submit">Criar minha conta</button>
+          <button class="btn btn-primary" type="submit">Criar minha conta</button>
         </form>
 
         <div class="auth-switch" id="login-switch">
           Ainda não tem conta?
-          <button type="button" data-auth-switch="register">Criar conta grátis</button>
+          <button class="btn btn-secondary" type="button" data-auth-switch="register">Criar conta grátis</button>
         </div>
         <div class="auth-switch hidden" id="register-switch">
           Já tem uma conta?
-          <button type="button" data-auth-switch="login">Voltar para o acesso</button>
+          <button class="btn btn-secondary" type="button" data-auth-switch="login">Voltar para o acesso</button>
         </div>
       </main>
     </div>

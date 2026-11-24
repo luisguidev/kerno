@@ -16,9 +16,41 @@ const state = {
   streak: 0,
   bestStreak: 0,
   mode: "fixed10",
+  records: null,
+  baselineRecords: null,
 };
 
 const scoreFor = (value) => (value >= 30000 ? "Lenda" : value >= 15000 ? "Mestre" : value >= 7000 ? "Especialista" : value >= 2500 ? "Intermediário" : "Iniciante");
+
+function currentRecord() {
+  return state.records?.modes?.[state.mode]?.best_streak ?? 0;
+}
+
+function updateProgress(answered = false) {
+  const label = document.getElementById("q-progress");
+  const track = document.getElementById("progress-track");
+  const fill = document.getElementById("progress-fill");
+  if (state.mode !== "fixed10") {
+    label.textContent = "Sobrevivência";
+    track.hidden = true;
+    fill.style.width = "0%";
+    return;
+  }
+  const total = state.session?.total_questions || 0;
+  const current = Math.min(state.index + 1, total);
+  label.textContent = `Round ${current} / ${total}`;
+  track.hidden = false;
+  fill.style.width = `${total ? ((state.index + (answered ? 1 : 0)) / total) * 100 : 0}%`;
+}
+
+function updateStreakHeader() {
+  document.getElementById("s-streak").textContent = String(state.streak);
+  document.getElementById("q-record").textContent = String(currentRecord());
+  document.getElementById("arena-streak").classList.toggle(
+    "is-record",
+    state.streak > 0 && state.streak >= currentRecord()
+  );
+}
 
 function showOnly(visibleId) {
   for (const id of ["config-card", "game-card", "summary-card"]) {
@@ -27,9 +59,8 @@ function showOnly(visibleId) {
 }
 
 function updateStats() {
-  document.getElementById("s-score").textContent = state.score;
-  document.getElementById("s-streak").textContent = state.streak;
-  document.getElementById("s-correct").textContent = state.correctCount;
+  updateStreakHeader();
+  updateProgress(true);
 }
 
 function clearTimers() {
@@ -39,39 +70,55 @@ function clearTimers() {
   state.advanceTimer = null;
 }
 
+function tickTimer() {
+  const timerLabel = document.getElementById("q-timer");
+  const seconds = (Date.now() - state.startedAt) / 1000;
+  timerLabel.textContent = `${seconds.toFixed(1)}s`;
+  timerLabel.classList.toggle("is-urgent", seconds >= 15);
+}
+
 function startTimer() {
   clearTimers();
-  const timerLabel = document.getElementById("q-timer");
   state.startedAt = Date.now();
-  timerLabel.textContent = "0.0s";
-  state.timer = setInterval(() => {
-    timerLabel.textContent = `${((Date.now() - state.startedAt) / 1000).toFixed(1)}s`;
-  }, 100);
+  tickTimer();
+  state.timer = setInterval(tickTimer, 100);
+}
+
+function resumeTimer() {
+  clearTimers();
+  tickTimer();
+  state.timer = setInterval(tickTimer, 100);
 }
 
 function renderQuestion() {
   const question = state.session.questions[state.index];
   state.current = question;
   state.answered = false;
-  document.getElementById("q-progress").textContent = `Pergunta ${state.index + 1} de ${state.session.total_questions}`;
+  document.getElementById("arena-stage").classList.remove("is-correct", "is-wrong");
+  document.getElementById("arena-streak").classList.remove("is-broken");
   document.getElementById("q-display").textContent = question.display;
-  document.getElementById("feedback").textContent = "";
+  const feedback = document.getElementById("feedback");
+  feedback.textContent = "";
+  feedback.className = "arena-feedback";
 
   const options = question.alternatives
     .map(
       (alt, index) => `
-        <button class="alternative" data-index="${index}" type="button">
-          <span class="alternative-key">${String.fromCharCode(65 + index)}</span>
+        <button class="arena-alternative" data-index="${index}" type="button">
+          <span>${String.fromCharCode(65 + index)}</span>
           <span>${escapeHtml(alt.label)}</span>
         </button>`,
     )
     .join("");
   document.getElementById("alternatives").innerHTML = options;
+  updateProgress();
+  updateStreakHeader();
   startTimer();
 }
 
-function scheduleAdvance(finished) {
+function scheduleAdvance(finished, correct) {
   if (state.advanceTimer) clearTimeout(state.advanceTimer);
+  const delay = correct ? 340 : 900;
   state.advanceTimer = setTimeout(() => {
     state.advanceTimer = null;
     if (finished || state.index + 1 >= state.session.questions.length) {
@@ -80,7 +127,7 @@ function scheduleAdvance(finished) {
     }
     state.index += 1;
     renderQuestion();
-  }, 650);
+  }, delay);
 }
 
 async function answer(index) {
@@ -89,14 +136,24 @@ async function answer(index) {
   clearTimers();
 
   const elapsedMs = Math.min(600000, Date.now() - state.startedAt);
-  const result = await api(`/api/math/sessions/${state.session.id}/answers`, {
-    method: "POST",
-    body: { question_id: state.current.id, answer_index: index, elapsed_ms: elapsedMs },
-  });
+  let result;
+  try {
+    result = await api(`/api/math/sessions/${state.session.id}/answers`, {
+      method: "POST",
+      body: { question_id: state.current.id, answer_index: index, elapsed_ms: elapsedMs },
+    });
+  } catch (error) {
+    state.answered = false;
+    resumeTimer();
+    toast(error.message, "error");
+    return;
+  }
 
-  document.querySelectorAll(".alternative").forEach((button) => {
+  document.querySelectorAll(".arena-alternative").forEach((button) => {
     button.disabled = true;
-    if (Number(button.dataset.index) === index) button.classList.add(result.correct ? "right" : "wrong");
+    if (Number(button.dataset.index) === index) {
+      button.classList.add(result.correct ? "is-correct" : "is-wrong");
+    }
   });
 
   if (result.correct) {
@@ -108,17 +165,25 @@ async function answer(index) {
     state.streak = 0;
   }
   updateStats();
-  document.getElementById("q-combo").textContent = `Combo x${state.streak}`;
-  document.getElementById("feedback").textContent = result.correct
-    ? `Correto! +${result.points} pontos. Resposta: ${result.correct_label}`
-    : `Não era dessa vez. A resposta era ${result.correct_label}.`;
-  document.getElementById("feedback").className = `feedback ${result.correct ? "right" : "wrong"}`;
 
-  scheduleAdvance(result.finished);
+  const stage = document.getElementById("arena-stage");
+  const feedback = document.getElementById("feedback");
+  if (result.correct) {
+    stage.classList.add("is-correct");
+    feedback.textContent = `Correto · +${result.points} pts`;
+    feedback.className = "arena-feedback is-correct";
+  } else {
+    stage.classList.add("is-wrong");
+    document.getElementById("arena-streak").classList.add("is-broken");
+    feedback.textContent = `A resposta era ${result.correct_label}. Sequência perdida.`;
+    feedback.className = "arena-feedback is-wrong";
+  }
+
+  scheduleAdvance(result.finished, result.correct);
 }
 
 function statHtml(label, value) {
-  return `<div class="stat"><strong>${escapeHtml(String(value))}</strong><span>${escapeHtml(label)}</span></div>`;
+  return `<div class="arena-stat"><strong>${escapeHtml(String(value))}</strong><span>${escapeHtml(label)}</span></div>`;
 }
 
 function renderModeRecords(records) {
@@ -131,6 +196,7 @@ function renderModeRecords(records) {
     const root = document.querySelector(`[data-record="${mode}"]`);
     if (!root) return;
     const played = countRounds(record) > 0;
+    root.dataset.empty = String(!played);
     root.querySelector("[data-record-score]").textContent = played ? scoreText : "—";
     root.querySelector("[data-record-time]").textContent = played ? timeText : "—";
     root.querySelector("[data-record-rounds]").textContent = played ? roundsText : "—";
@@ -161,32 +227,59 @@ function renderModeRecords(records) {
 
 async function loadRecords() {
   try {
-    renderModeRecords(await api("/api/math/records"));
+    state.records = await api("/api/math/records");
+    renderModeRecords(state.records);
+    return state.records;
   } catch (error) {
     toast(error.message, "error");
+    return null;
   }
+}
+
+function recordHighlights(summary) {
+  const before = state.baselineRecords?.modes?.[state.mode] ?? {};
+  const highlights = [];
+  if ((summary.best_streak ?? 0) > (before.best_streak ?? 0)) highlights.push("maior sequência");
+  if ((summary.score ?? 0) > (before.best_score ?? 0)) highlights.push("pontuação");
+  if (
+    before.best_avg_time != null &&
+    summary.avg_time_seconds != null &&
+    summary.avg_time_seconds < before.best_avg_time
+  ) {
+    highlights.push("tempo médio");
+  }
+  return highlights;
 }
 
 async function showSummary() {
   clearTimers();
-  const summary = await api(`/api/math/sessions/${state.session.id}/finish`, { method: "POST" });
-  renderModeRecords(summary.records);
-  showOnly("summary-card");
+  try {
+    const summary = await api(`/api/math/sessions/${state.session.id}/finish`, { method: "POST" });
+    state.records = summary.records;
+    renderModeRecords(summary.records);
+    showOnly("summary-card");
 
-  document.getElementById("rank").textContent = `Faixa: ${scoreFor(summary.score)}`;
-  document.getElementById("summary-stats").innerHTML = [
-    statHtml("pontos", summary.score),
-    statHtml("acertos", `${summary.correct_answers}/${summary.total_questions}`),
-    statHtml("tempo médio", `${summary.avg_time_seconds.toFixed(1)}s`),
-    statHtml("melhor sequência", summary.best_streak),
-  ].join("");
+    document.getElementById("summary-title").textContent =
+      state.mode === "survival" ? "Sequência encerrada" : "Missão concluída";
+    document.getElementById("summary-rank").textContent = `Faixa: ${scoreFor(summary.score)}`;
+    document.getElementById("summary-stats").innerHTML = [
+      statHtml("acertos", `${summary.correct_answers}/${summary.total_questions}`),
+      statHtml("maior sequência", summary.best_streak),
+      statHtml("tempo médio", `${Number(summary.avg_time_seconds ?? 0).toFixed(1)}s`),
+      statHtml("pontos", summary.score),
+    ].join("");
 
-  document.getElementById("records").innerHTML = [
-    statHtml("melhor pontuação", summary.records.best_score),
-    statHtml("melhor tempo", summary.records.best_avg_time == null ? "—" : `${summary.records.best_avg_time.toFixed(1)}s`),
-    statHtml("rounds", summary.records.rounds ?? summary.records.plays ?? 0),
-    statHtml("maior sequência", summary.records.best_streak),
-  ].join("");
+    const highlights = recordHighlights(summary);
+    const banner = document.getElementById("summary-record");
+    banner.textContent = highlights.length
+      ? `Novo recorde: ${highlights.join(" · ")}`
+      : "";
+    banner.classList.toggle("hidden", highlights.length === 0);
+  } catch (error) {
+    toast(error.message, "error");
+    loadRecords();
+    showOnly("config-card");
+  }
 }
 
 async function exitSession() {
@@ -204,20 +297,37 @@ async function exitSession() {
   showOnly("config-card");
 }
 
-function syncCountControl() {
-  const control = document.getElementById("count-control");
-  const input = document.getElementById("question-count");
-  const enabled = state.mode === "fixed10";
-  control.classList.toggle("is-disabled", !enabled);
-  input.disabled = !enabled;
+const questionCountInput = document.getElementById("question-count");
+
+function clampQuestionCount(value) {
+  const parsed = Number(value);
+  const safe = Number.isFinite(parsed) ? Math.trunc(parsed) : 10;
+  return Math.min(100, Math.max(1, safe));
 }
 
-document.querySelectorAll(".mode-card").forEach((card) => {
+function stepQuestionCount(delta) {
+  questionCountInput.value = String(clampQuestionCount(Number(questionCountInput.value) + delta));
+}
+
+document.getElementById("count-down").addEventListener("click", () => stepQuestionCount(-1));
+document.getElementById("count-up").addEventListener("click", () => stepQuestionCount(1));
+
+function syncCountControl() {
+  const control = document.getElementById("count-control");
+  const enabled = state.mode === "fixed10";
+  control.classList.toggle("is-disabled", !enabled);
+  questionCountInput.disabled = !enabled;
+  control.querySelectorAll("button").forEach((button) => {
+    button.disabled = !enabled;
+  });
+}
+
+document.querySelectorAll(".arena-mode").forEach((card) => {
   card.addEventListener("click", () => {
     state.mode = card.dataset.mode;
-    document.querySelectorAll(".mode-card").forEach((other) => {
+    document.querySelectorAll(".arena-mode").forEach((other) => {
       const selected = other === card;
-      other.classList.toggle("selected", selected);
+      other.classList.toggle("is-selected", selected);
       other.setAttribute("aria-pressed", String(selected));
     });
     syncCountControl();
@@ -226,10 +336,10 @@ document.querySelectorAll(".mode-card").forEach((card) => {
 
 document.getElementById("start").addEventListener("click", async () => {
   try {
-    const input = document.getElementById("question-count");
-    const parsed = Number(input.value);
-    const questionCount = Math.min(100, Math.max(1, Number.isFinite(parsed) ? Math.trunc(parsed) : 10));
-    input.value = String(questionCount);
+    const questionCount = clampQuestionCount(questionCountInput.value);
+    questionCountInput.value = String(questionCount);
+    if (!state.records) await loadRecords();
+    state.baselineRecords = state.records;
 
     state.session = await api("/api/math/sessions", {
       method: "POST",
@@ -246,7 +356,6 @@ document.getElementById("start").addEventListener("click", async () => {
     state.score = 0;
     state.streak = 0;
     state.bestStreak = 0;
-    document.getElementById("q-combo").textContent = "Combo x0";
     updateStats();
     showOnly("game-card");
     renderQuestion();
@@ -256,7 +365,7 @@ document.getElementById("start").addEventListener("click", async () => {
 });
 
 document.getElementById("alternatives").addEventListener("click", (event) => {
-  const button = event.target.closest(".alternative");
+  const button = event.target.closest(".arena-alternative");
   if (button) answer(Number(button.dataset.index));
 });
 

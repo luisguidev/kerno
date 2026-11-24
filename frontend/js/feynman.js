@@ -1,8 +1,9 @@
 import { api } from "./api.js";
-import { escapeHtml, requireSession, toast } from "./ui.js";
+import { escapeHtml, requireSession, setupAllocation, toast } from "./ui.js";
 
 let session = null;
 let currentCard = null;
+const dropZone = document.getElementById("drop-zone");
 
 function analysisHtml(analysis) {
   if (!analysis) return "";
@@ -29,7 +30,7 @@ async function loadNotes() {
           <small class="muted">${new Date(note.created_at).toLocaleString("pt-BR")}</small>
           <pre>${escapeHtml(note.content)}</pre>
           ${analysisHtml(note.analysis)}
-          ${canAnalyze ? `<div class="form-actions"><button class="btn btn-small" data-note="${note.id}" type="button">Analisar com IA</button></div>` : ""}
+          ${canAnalyze ? `<div class="form-actions"><button class="btn btn-small btn-secondary" data-note="${note.id}" type="button">Analisar com IA</button></div>` : ""}
         </article>`
           )
           .join("")
@@ -57,13 +58,23 @@ document.getElementById("versions").addEventListener("click", async (event) => {
 
 let allCards = [];
 
+function allocateCard(cardId) {
+  if (!allCards.some((card) => card.id === cardId)) return;
+  setCurrentCard(cardId);
+  renderCardGroups();
+}
+
 function setCurrentCard(cardId) {
   currentCard = cardId;
   const card = allCards.find((item) => item.id === cardId);
   const title = document.getElementById("selected-card-title");
   const subject = document.getElementById("selected-card-subject");
-  title.textContent = card ? card.title : "";
-  subject.textContent = card ? card.subject?.name || "" : "";
+  if (card?.subject?.color_hex) dropZone.style.setProperty("--tile-color", card.subject.color_hex);
+  else dropZone.style.removeProperty("--tile-color");
+  title.textContent = card ? card.topico : "";
+  subject.textContent = card
+    ? `${card.subject?.name || ""}${card.assunto?.name ? ` · ${card.assunto.name}` : ""}`
+    : "";
   title.classList.toggle("hidden", !card);
   document.getElementById("drop-hint").classList.toggle("hidden", Boolean(card));
   loadNotes();
@@ -73,7 +84,7 @@ function setCurrentCard(cardId) {
 function renderCardGroups() {
   const filter = document.getElementById("card-filter").value.trim().toLowerCase();
   const visible = allCards.filter((card) =>
-    [card.title, card.subject?.name, card.subject?.area]
+    [card.topico, card.assunto?.name, card.subject?.name, card.subject?.area]
       .filter(Boolean)
       .some((value) => value.toLowerCase().includes(filter))
   );
@@ -99,11 +110,10 @@ function renderCardGroups() {
               (card) => `
             <div class="palette-card ${currentCard === card.id ? "selected" : ""}"
                  style="--tile-color:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"
-                 data-card-id="${card.id}" draggable="true" tabindex="0">
-              <span class="dot" style="background:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"></span>
+                 data-card-id="${card.id}" data-allocation-id="${card.id}" draggable="true" tabindex="0">
               <div>
-                <strong>${escapeHtml(card.title)}</strong>
-                <small>${escapeHtml(card.subject?.name || "")}</small>
+                <strong>${escapeHtml(card.topico)}</strong>
+                <small>${escapeHtml(card.subject?.name || "")}${card.assunto?.name ? ` · ${escapeHtml(card.assunto.name)}` : ""}</small>
               </div>
             </div>`
             )
@@ -113,41 +123,16 @@ function renderCardGroups() {
         .join("")
     : '<p class="empty-hint">Nenhum card encontrado.</p>';
 
-  root.querySelectorAll(".palette-card").forEach((element) => {
-    const id = Number(element.dataset.cardId);
-    element.addEventListener("click", () => setCurrentCard(id));
-    element.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") setCurrentCard(id);
-    });
-    element.addEventListener("dragstart", (event) => {
-      event.dataTransfer.setData("text/plain", JSON.stringify({ kind: "card", id }));
-      event.dataTransfer.effectAllowed = "move";
-    });
+  setupAllocation({
+    root,
+    target: dropZone,
+    selector: "[data-card-id]",
+    kind: "card",
+    onAllocate: allocateCard,
   });
 }
 
 document.getElementById("card-filter").addEventListener("input", renderCardGroups);
-
-const dropZone = document.getElementById("drop-zone");
-dropZone.addEventListener("dragover", (event) => {
-  event.preventDefault();
-  dropZone.classList.add("drag-over");
-  event.dataTransfer.dropEffect = "move";
-});
-dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
-dropZone.addEventListener("drop", (event) => {
-  event.preventDefault();
-  dropZone.classList.remove("drag-over");
-  try {
-    const payload = JSON.parse(event.dataTransfer.getData("text/plain"));
-    if (payload.kind === "card") {
-      setCurrentCard(payload.id);
-      renderCardGroups();
-    }
-  } catch {
-    toast("Não foi possível ler o card solto", "error");
-  }
-});
 
 document.getElementById("save-note").addEventListener("click", async () => {
   const content = document.getElementById("explanation").value.trim();
@@ -172,10 +157,7 @@ requireSession().then(async (user) => {
     allCards = await api("/api/cards");
     renderCardGroups();
     const requested = Number(new URLSearchParams(location.search).get("card"));
-    if (requested && allCards.some((card) => card.id === requested)) {
-      setCurrentCard(requested);
-      renderCardGroups();
-    }
+    if (requested) allocateCard(requested);
   } catch (error) {
     toast(error.message, "error");
   }

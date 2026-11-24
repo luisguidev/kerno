@@ -114,9 +114,47 @@ def migrate_allocations(target_engine: Engine) -> None:
             )
 
 
+def migrate_topics(target_engine: Engine) -> None:
+    """Adapta cards antigos para assunto_id + tópico sem perder dados."""
+    inspector = inspect(target_engine)
+    tables = inspector.get_table_names()
+    if "study_cards" not in tables:
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("study_cards")}
+    with target_engine.begin() as connection:
+        if "title" in columns and "topico" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE study_cards RENAME COLUMN title TO topico"
+            )
+        if "assunto_id" not in columns:
+            reference = "" if is_sqlite else " REFERENCES assuntos(id)"
+            connection.exec_driver_sql(
+                f"ALTER TABLE study_cards ADD COLUMN assunto_id INTEGER{reference}"
+            )
+        indexes = {index["name"] for index in inspect(connection).get_indexes("study_cards")}
+        if "ix_study_cards_assunto_id" not in indexes:
+            connection.exec_driver_sql(
+                "CREATE INDEX ix_study_cards_assunto_id ON study_cards (assunto_id)"
+            )
+
+        if "assuntos" in tables:
+            unique_keys = {
+                frozenset(constraint["column_names"])
+                for constraint in inspect(connection).get_unique_constraints("assuntos")
+            }
+            key = frozenset({"user_id", "subject_id", "name_key"})
+            if key not in unique_keys:
+                connection.exec_driver_sql(
+                    "CREATE UNIQUE INDEX uq_assuntos_user_subject_name_key "
+                    "ON assuntos (user_id, subject_id, name_key)"
+                )
+
+
 def create_db_and_tables() -> None:
     SQLModel.metadata.create_all(engine)
     migrate_allocations(engine)
+    migrate_topics(engine)
     with Session(engine) as session:
         pairs = session.exec(select(Subject.user_id, Subject.area)).all()
         for user_id, area in pairs:

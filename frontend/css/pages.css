@@ -186,13 +186,20 @@
   text-align: center;
 }
 
-.subject-browser h3 {
-  margin-bottom: 6px;
-  font-size: var(--step-1);
-}
-
 .explainer textarea {
   min-height: 190px;
+}
+
+.explainer .drop-zone {
+  min-height: 44px;
+  padding: 8px 12px;
+  gap: 2px;
+  place-items: start;
+  text-align: left;
+}
+
+.explainer .drop-zone strong {
+  font-size: var(--step-1);
 }
 
 .note {

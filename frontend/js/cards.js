@@ -1,10 +1,12 @@
 import { api } from "./api.js";
-import { escapeHtml, openModal, requireSession, toast } from "./ui.js";
+import { escapeHtml, openModal, requireSession, setupAllocation, toast } from "./ui.js";
 
 let subjects = [];
 let cards = [];
 let areas = [];
+let assuntos = [];
 let selectedSubjectId = null;
+let selectedAssuntoId = null;
 let subjectArea = "all";
 let cardArea = "all";
 
@@ -31,6 +33,61 @@ function subjectById(id) {
   return subjects.find((subject) => subject.id === id);
 }
 
+function assuntoOptionsHtml(items, selectedId, emptyLabel) {
+  if (!items.length) return `<option value="">${escapeHtml(emptyLabel)}</option>`;
+  return [
+    `<option value="">Escolha um assunto</option>`,
+    ...items.map(
+      (assunto) =>
+        `<option value="${assunto.id}" ${assunto.id === selectedId ? "selected" : ""}>${escapeHtml(assunto.name)}</option>`
+    ),
+  ].join("");
+}
+
+function renderAssuntoSelect() {
+  const select = document.getElementById("card-assunto");
+  const button = document.getElementById("new-assunto");
+  if (button) button.disabled = !selectedSubjectId;
+  if (!select) return;
+  if (!selectedSubjectId) {
+    select.innerHTML = '<option value="">Escolha uma matéria</option>';
+    select.disabled = true;
+    return;
+  }
+  select.innerHTML = assuntoOptionsHtml(
+    assuntos,
+    selectedAssuntoId,
+    "Nenhum assunto. Crie um"
+  );
+  select.disabled = assuntos.length === 0;
+  if (selectedAssuntoId && !assuntos.some((item) => item.id === selectedAssuntoId)) {
+    selectedAssuntoId = null;
+  }
+  select.value = selectedAssuntoId ? String(selectedAssuntoId) : "";
+}
+
+async function refreshAssuntoPicker(select, subjectId, selectedId) {
+  if (!select) return null;
+  if (!subjectId) {
+    select.innerHTML = '<option value="">Escolha uma matéria</option>';
+    select.disabled = true;
+    return null;
+  }
+  const options = await api(`/api/assuntos?subject_id=${subjectId}`);
+  select.innerHTML = assuntoOptionsHtml(
+    options,
+    selectedId,
+    "Nenhum assunto. Crie um"
+  );
+  select.disabled = options.length === 0;
+  if (!options.some((item) => item.id === selectedId)) {
+    select.value = "";
+    return null;
+  }
+  select.value = String(selectedId);
+  return selectedId;
+}
+
 function groupedSubjects() {
   const groups = new Map();
   subjects.forEach((subject) => {
@@ -55,14 +112,14 @@ function paletteHtml(selectedId, withActions = false) {
             (subject) => `
           <div class="palette-card ${subject.id === selectedId ? "selected" : ""}"
                style="--tile-color:${escapeHtml(subject.color_hex)}"
-               data-subject-pick="${subject.id}" draggable="false" tabindex="0">
+               data-subject-pick="${subject.id}" data-allocation-id="${subject.id}" draggable="false" tabindex="0">
             <span class="dot" style="background:${escapeHtml(subject.color_hex)}"></span>
             <div>
               <strong>${escapeHtml(subject.name)}</strong>
               <small>dificuldade ${subject.difficulty}</small>
               ${withActions ? `
-              <div class="row-actions">
-                <button class="btn btn-small" data-subject-action="edit" data-id="${subject.id}" type="button">Editar</button>
+              <div>
+                <button class="btn btn-small btn-secondary" data-subject-action="edit" data-id="${subject.id}" type="button">Editar</button>
                 <button class="btn btn-small btn-danger" data-subject-action="delete" data-id="${subject.id}" type="button">Excluir</button>
               </div>` : ""}
             </div>
@@ -77,6 +134,8 @@ function paletteHtml(selectedId, withActions = false) {
 function renderSelectedSubject() {
   const root = document.getElementById("selected-subject");
   const subject = subjectById(selectedSubjectId);
+  if (subject?.color_hex) root.style.setProperty("--tile-color", subject.color_hex);
+  else root.style.removeProperty("--tile-color");
   root.innerHTML = subject
     ? `<span class="dot" style="background:${escapeHtml(subject.color_hex)}"></span>
        <div><strong>${escapeHtml(subject.name)}</strong><small>${escapeHtml(subject.area)}</small></div>`
@@ -98,7 +157,7 @@ function renderFilters(root, options, activeKey, attribute) {
   root.innerHTML = options
     .map(
       (option) => `
-      <button type="button" class="filter-chip ${activeKey === option.key ? "is-active" : ""}"
+      <button type="button" class="btn btn-secondary filter-chip ${activeKey === option.key ? "is-active" : ""}"
               ${attribute}="${escapeHtml(option.key)}" aria-pressed="${activeKey === option.key}">
         ${escapeHtml(option.label)}
       </button>`
@@ -131,14 +190,14 @@ function renderSubjects() {
           (subject) => `
         <div class="subject-chip ${subject.id === selectedSubjectId ? "is-selected" : ""}"
              style="--tile-color:${escapeHtml(subject.color_hex)}"
-             data-subject-pick="${subject.id}" tabindex="0">
+             data-subject-pick="${subject.id}" data-allocation-id="${subject.id}" tabindex="0">
           <span class="dot" style="background:${escapeHtml(subject.color_hex)}"></span>
           <span class="chip-body">
             <strong>${escapeHtml(subject.name)}</strong>
             <small>dificuldade ${subject.difficulty} · ${escapeHtml(subject.area || "Sem área")}</small>
           </span>
           <span class="chip-actions">
-            <button class="btn btn-small" data-subject-action="edit" data-id="${subject.id}" type="button">Editar</button>
+            <button class="btn btn-small btn-secondary" data-subject-action="edit" data-id="${subject.id}" type="button">Editar</button>
             <button class="btn btn-small btn-danger" data-subject-action="delete" data-id="${subject.id}" type="button">Excluir</button>
           </span>
         </div>`
@@ -146,15 +205,19 @@ function renderSubjects() {
         .join("")
     : '<p class="empty-hint">Nenhuma matéria nesta área.</p>';
 
-  root.querySelectorAll("[data-subject-pick]").forEach((element) => {
-    element.addEventListener("click", (event) => {
-      if (event.target.closest("[data-subject-action]")) return;
-      selectedSubjectId = Number(element.dataset.subjectPick);
+  setupAllocation({
+    root,
+    target: document.getElementById("selected-subject"),
+    selector: "[data-subject-pick]",
+    kind: "subject",
+    ignoreSelector: "[data-subject-action]",
+    onAllocate: async (id) => {
+      selectedSubjectId = id;
+      selectedAssuntoId = null;
+      assuntos = await api(`/api/assuntos?subject_id=${id}`).catch(() => []);
       renderSubjects();
-    });
-    element.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.target.closest("[data-subject-action]")) element.click();
-    });
+      renderAssuntoSelect();
+    },
   });
   root.querySelectorAll("[data-subject-action]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -163,17 +226,22 @@ function renderSubjects() {
     });
   });
   renderSelectedSubject();
+  renderAssuntoSelect();
 }
 
-function renderSubjectPicker(container, selectedId) {
+function renderSubjectPicker(container, selectedId, onChange) {
   container.innerHTML = subjects.length
     ? paletteHtml(selectedId)
     : '<p class="empty-hint">Cadastre uma matéria primeiro.</p>';
-  container.querySelectorAll("[data-subject-pick]").forEach((element) => {
-    element.addEventListener("click", () => {
-      selectedId = Number(element.dataset.subjectPick);
-      renderSubjectPicker(container, selectedId);
-    });
+  setupAllocation({
+    root: container,
+    selector: "[data-subject-pick]",
+    kind: "subject",
+    onAllocate: (id) => {
+      selectedId = id;
+      renderSubjectPicker(container, selectedId, onChange);
+      if (onChange) onChange(id);
+    },
   });
   return () => selectedId;
 }
@@ -205,17 +273,17 @@ function renderCards() {
           return `
         <article class="library-tile" style="--tile-color:${escapeHtml(subject?.color_hex || "#94a3b8")}">
           <span class="tag tile-status ${statusClass}">${escapeHtml(statusLabels[card.status] || card.status)}</span>
-          <h3>${escapeHtml(card.title)}</h3>
+          <h3>${escapeHtml(card.topico)}</h3>
           <div class="tile-subject">
             <span class="dot" style="background:${escapeHtml(subject?.color_hex || "#94a3b8")}"></span>
-            ${escapeHtml(subject?.name || "Sem matéria")} · ${escapeHtml(subject?.area || "Sem área")}
+            ${escapeHtml(subject?.name || "Sem matéria")} · ${escapeHtml(card.assunto?.name || "Sem assunto")}
           </div>
           <p class="tile-description">${escapeHtml(card.description || "Sem descrição. Abra a edição para adicionar contexto.")}</p>
           <div class="tile-meta">Dificuldade ${card.difficulty} · ${card.allocation_count} alocação(ões)</div>
           <div class="tile-actions">
-            <button data-card-action="edit" data-id="${card.id}" type="button">Editar</button>
-            <button data-card-action="feynman" data-id="${card.id}" type="button">Feynman</button>
-            <button class="is-danger" data-card-action="delete" data-id="${card.id}" type="button">Excluir</button>
+            <button class="btn btn-secondary" data-card-action="edit" data-id="${card.id}" type="button">Editar</button>
+            <button class="btn btn-secondary" data-card-action="feynman" data-id="${card.id}" type="button">Feynman</button>
+            <button class="btn btn-danger" data-card-action="delete" data-id="${card.id}" type="button">Excluir</button>
           </div>
         </article>`;
         })
@@ -230,7 +298,19 @@ async function load() {
       api("/api/cards"),
       api("/api/areas"),
     ]);
-    if (selectedSubjectId && !subjectById(selectedSubjectId)) selectedSubjectId = null;
+    if (selectedSubjectId && !subjectById(selectedSubjectId)) {
+      selectedSubjectId = null;
+      selectedAssuntoId = null;
+    }
+    assuntos = selectedSubjectId
+      ? await api(`/api/assuntos?subject_id=${selectedSubjectId}`)
+      : [];
+    if (
+      selectedAssuntoId &&
+      !assuntos.some((item) => item.id === selectedAssuntoId)
+    ) {
+      selectedAssuntoId = null;
+    }
     renderSubjects();
     renderCards();
   } catch (error) {
@@ -253,7 +333,7 @@ function renderSwatches(container, selected) {
   container.innerHTML = colors
     .map(
       (color) => `
-      <button class="color-swatch ${color === selected ? "selected" : ""}"
+      <button class="btn btn-tertiary color-swatch ${color === selected ? "selected" : ""}"
               style="--swatch:${escapeHtml(color)}" data-color="${escapeHtml(color)}"
               aria-label="Cor ${escapeHtml(color)}" aria-pressed="${color === selected}"
               type="button"></button>`
@@ -364,7 +444,51 @@ function openSubjectModal(subject = null) {
 
 document.getElementById("new-subject").addEventListener("click", () => openSubjectModal());
 
-document.getElementById("card-form").addEventListener("submit", (event) => {
+function openAssuntoModal() {
+  if (!selectedSubjectId) {
+    toast("Selecione uma matéria", "error");
+    return;
+  }
+  const subject = subjectById(selectedSubjectId);
+  const body = `
+    <div class="field">
+      <label>Matéria</label>
+      <p class="muted">${escapeHtml(subject?.name || "")}</p>
+    </div>
+    <div class="field">
+      <label for="a-name">Nome do assunto</label>
+      <input id="a-name" placeholder="Ex.: Cinemática">
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" id="save" type="button">Salvar</button>
+    </div>`;
+
+  openModal("Criar assunto", body, (root, close) => {
+    root.querySelector("#save").addEventListener("click", async () => {
+      const name = root.querySelector("#a-name").value.trim();
+      if (!name) {
+        toast("Informe o nome do assunto", "error");
+        return;
+      }
+      try {
+        const created = await api("/api/assuntos", {
+          method: "POST",
+          body: { subject_id: selectedSubjectId, name },
+        });
+        selectedAssuntoId = created.id;
+        close();
+        await load();
+        toast("Assunto criado", "success");
+      } catch (error) {
+        toast(error.message, "error");
+      }
+    });
+  });
+}
+
+document.getElementById("new-assunto").addEventListener("click", openAssuntoModal);
+
+document.getElementById("card-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const data = Object.fromEntries(new FormData(form));
@@ -372,20 +496,28 @@ document.getElementById("card-form").addEventListener("submit", (event) => {
     toast("Selecione uma matéria", "error");
     return;
   }
-  run(
-    () =>
-      api("/api/cards", {
-        method: "POST",
-        body: {
-          subject_id: selectedSubjectId,
-          title: data.title,
-          description: data.description,
-          difficulty: Number(data.difficulty),
-        },
-      }),
-    "Card criado"
-  );
-  form.reset();
+  if (!selectedAssuntoId) {
+    toast("Escolha um assunto", "error");
+    return;
+  }
+  try {
+    await api("/api/cards", {
+      method: "POST",
+      body: {
+        subject_id: selectedSubjectId,
+        assunto_id: selectedAssuntoId,
+        topico: data.topico,
+        description: data.description,
+        difficulty: Number(data.difficulty),
+      },
+    });
+    form.reset();
+    renderAssuntoSelect();
+    await load();
+    toast("Card criado", "success");
+  } catch (error) {
+    toast(error.message, "error");
+  }
 });
 
 document.getElementById("card-list").addEventListener("click", (event) => {
@@ -401,7 +533,7 @@ document.getElementById("card-list").addEventListener("click", (event) => {
   }
 
   if (action === "delete") {
-    openModal("Excluir card", `<p>Excluir <strong>${escapeHtml(card.title)}</strong> e todo o seu histórico?</p>
+    openModal("Excluir card", `<p>Excluir <strong>${escapeHtml(card.topico)}</strong> e todo o seu histórico?</p>
       <div class="form-actions"><button class="btn btn-danger" id="confirm" type="button">Excluir</button></div>`, (root, close) => {
       root.querySelector("#confirm").addEventListener("click", () =>
         run(async () => {
@@ -415,8 +547,9 @@ document.getElementById("card-list").addEventListener("click", (event) => {
 
   openModal(
     "Editar card",
-    `<div class="field"><label for="c-title">Título</label><input id="c-title" value="${escapeHtml(card.title)}"></div>
-     <div class="field"><label>Matéria</label><div id="c-subject-picker"></div></div>
+    `<div class="field"><label>Matéria</label><div id="c-subject-picker"></div></div>
+     <div class="field"><label for="c-assunto">Assunto</label><select id="c-assunto"></select></div>
+     <div class="field"><label for="c-topico">Tópico</label><input id="c-topico" value="${escapeHtml(card.topico)}"></div>
      <div class="field"><label for="c-description">Descrição</label><textarea id="c-description" style="min-height:100px">${escapeHtml(card.description || "")}</textarea></div>
      <div class="field"><label for="c-difficulty">Dificuldade</label><select id="c-difficulty">
        ${[1, 2, 3, 4, 5].map((value) => `<option value="${value}" ${value === card.difficulty ? "selected" : ""}>${value}</option>`).join("")}
@@ -427,21 +560,37 @@ document.getElementById("card-list").addEventListener("click", (event) => {
      </div>
      <div class="form-actions"><button class="btn btn-primary" id="save" type="button">Salvar</button></div>`,
     (root, close) => {
-      const getSubjectId = renderSubjectPicker(root.querySelector("#c-subject-picker"), card.subject_id);
-      root.querySelector("#save").addEventListener("click", () =>
+      let assuntoId = card.assunto_id || null;
+      const assuntoSelect = root.querySelector("#c-assunto");
+      const getSubjectId = renderSubjectPicker(
+        root.querySelector("#c-subject-picker"),
+        card.subject_id,
+        async (subjectId) => {
+          assuntoId = await refreshAssuntoPicker(assuntoSelect, subjectId, null);
+        }
+      );
+      refreshAssuntoPicker(assuntoSelect, card.subject_id, assuntoId).then((selected) => {
+        assuntoId = selected;
+      });
+      root.querySelector("#save").addEventListener("click", () => {
+        if (!assuntoId) {
+          toast("Escolha um assunto", "error");
+          return;
+        }
         run(async () => {
           await api(`/api/cards/${card.id}`, {
             method: "PATCH",
             body: {
-              title: root.querySelector("#c-title").value,
+              topico: root.querySelector("#c-topico").value,
               subject_id: getSubjectId(),
+              assunto_id: assuntoId,
               description: root.querySelector("#c-description").value,
               difficulty: Number(root.querySelector("#c-difficulty").value),
             },
           });
           close();
-        }, "Card atualizado")
-      );
+        }, "Card atualizado");
+      });
     }
   );
 });

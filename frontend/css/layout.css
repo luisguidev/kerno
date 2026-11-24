@@ -69,16 +69,6 @@
   color: var(--primary);
 }
 
-.nav-mark {
-  color: var(--faint);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-}
-
-.rail-nav a.active .nav-mark {
-  color: var(--primary);
-}
-
 .rail-foot {
   display: grid;
   gap: 6px;
@@ -111,16 +101,6 @@
   width: 18px;
   font-size: 1rem;
   text-align: center;
-}
-
-.rail-user {
-  padding: 9px 11px;
-  border-left: var(--accent-rule);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 0.82rem;
-  font-weight: 750;
-  overflow-wrap: anywhere;
 }
 
 .app-main {
@@ -157,7 +137,17 @@
 .topbar__actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.topbar-user {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
 }
 
 .page {
@@ -193,31 +183,6 @@
 }
 
 /* Dashboard */
-
-.week-toolbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-  padding: 16px 0;
-  border-bottom: var(--border-thin);
-}
-
-.week-toolbar h2 {
-  margin: 8px 0 2px;
-  font-size: var(--step-2);
-}
-
-.week-toolbar p {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.dashboard-layout > .stats-row {
-  margin-bottom: 16px;
-}
 
 .dashboard-grid {
   display: grid;
@@ -273,16 +238,6 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 9px;
-}
-
-.week-note {
-  margin-top: 14px;
-  padding: 13px 15px;
-  border-left: var(--accent-rule);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.84rem;
-  line-height: 1.7;
 }
 
 /* Cards */
@@ -365,10 +320,6 @@
   border-bottom: var(--border-thin);
 }
 
-.library-search {
-  width: min(280px, 100%);
-}
-
 /* Feynman */
 
 .feynman-workspace {
@@ -441,14 +392,6 @@
 .setup-section h2 {
   margin: 8px 0 5px;
   font-size: var(--step-2);
-}
-
-.step-marker {
-  color: var(--primary);
-  font-size: 0.72rem;
-  font-weight: 850;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }
 
 .example-strip {
@@ -561,40 +504,42 @@
   line-height: 1.4;
 }
 
-.count-control {
-  display: grid;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 13px 15px;
-  border: var(--border-thin);
-  border-radius: var(--radius);
-  background: var(--surface-2);
+.mode-wrap {
+  position: relative;
 }
 
-.count-control.is-disabled {
+.round-stepper {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.round-stepper.is-disabled {
   opacity: 0.45;
 }
 
-.count-control__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.count-control input {
-  width: 96px;
-  padding: 8px 10px;
-  border: var(--border-thin);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
+.round-stepper input {
+  width: 44px;
+  min-height: 28px;
+  padding: 2px 0;
+  text-align: center;
   font-family: var(--font-mono);
-  font-size: 0.95rem;
+  font-size: 0.92rem;
 }
 
-.count-control p {
+.round-stepper input::-webkit-inner-spin-button,
+.round-stepper input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
   margin: 0;
-  font-size: 0.78rem;
+}
+
+.round-stepper input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 .game-card {
@@ -621,10 +566,6 @@
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 850;
-}
-
-.game-card.is-survival .progress-track {
-  display: none;
 }
 
 .question-display {
@@ -901,10 +842,6 @@ body.auth-page {
     white-space: nowrap;
   }
 
-  .nav-mark {
-    display: none;
-  }
-
   .rail-foot {
     display: flex;
     align-items: center;
@@ -914,8 +851,7 @@ body.auth-page {
     border: 0;
   }
 
-  .rail-action,
-  .rail-user {
+  .rail-action {
     width: auto;
     padding: 7px 9px;
   }
@@ -963,7 +899,12 @@ body.auth-page {
     grid-template-columns: 1fr;
   }
 
-  .week-toolbar,
+  .round-stepper {
+    position: static;
+    justify-content: flex-start;
+    margin-top: 10px;
+  }
+
   .library-toolbar {
     align-items: flex-start;
   }

@@ -37,8 +37,7 @@ function initTheme() {
     } catch {
       // Sem acesso ao localStorage, usa a preferência do sistema.
     }
-    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    applyTheme(saved || (prefersDark ? "dark" : "light"));
+    applyTheme(saved || (window.matchMedia?.("prefers-color-scheme: dark").matches ? "dark" : "light"));
   }
 
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
@@ -95,7 +94,7 @@ export function openModal(title, bodyHtml, setup) {
     <div class="modal">
       <div class="modal-header">
         <h2>${escapeHtml(title)}</h2>
-        <button class="modal-close" type="button" aria-label="Fechar">&times;</button>
+        <button class="btn btn-tertiary modal-close" type="button" aria-label="Fechar">&times;</button>
       </div>
       <div class="modal-body">${bodyHtml}</div>
     </div>`;
@@ -109,10 +108,60 @@ export function openModal(title, bodyHtml, setup) {
   return { close, root: backdrop };
 }
 
+export function setupAllocation({ root = document, target = null, selector, kind, onAllocate, ignoreSelector = "" }) {
+  const source = typeof root === "string" ? document.querySelector(root) : root;
+  if (!source) return;
+
+  if (target && !target.dataset.allocationBound) {
+    target.dataset.allocationBound = "true";
+    target.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      target.classList.add("drag-over");
+      event.dataTransfer.dropEffect = "move";
+    });
+    target.addEventListener("dragleave", () => target.classList.remove("drag-over"));
+    target.addEventListener("drop", (event) => {
+      event.preventDefault();
+      target.classList.remove("drag-over");
+      let payload;
+      try {
+        payload = JSON.parse(event.dataTransfer.getData("text/plain"));
+      } catch {
+        return;
+      }
+      if (!payload || payload.kind !== kind) return;
+      const id = Number(payload.id);
+      if (Number.isFinite(id)) onAllocate(id);
+    });
+  }
+
+  source.querySelectorAll(selector).forEach((element) => {
+    if (element.dataset.allocationBound) return;
+    const id = Number(element.dataset.allocationId);
+    if (!Number.isFinite(id)) return;
+    element.dataset.allocationBound = "true";
+    element.draggable = true;
+    if (!element.querySelector("button, a")) element.setAttribute("role", "button");
+    element.addEventListener("dragstart", (event) => {
+      event.dataTransfer.setData("text/plain", JSON.stringify({ kind, id }));
+      event.dataTransfer.effectAllowed = "move";
+    });
+    element.addEventListener("click", (event) => {
+      if (ignoreSelector && event.target.closest(ignoreSelector)) return;
+      onAllocate(id);
+    });
+    element.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      if (ignoreSelector && event.target.closest(ignoreSelector)) return;
+      element.click();
+    });
+  });
+}
+
 export function setupNav() {
   const current = location.pathname.split("/").pop() || "index.html";
   let activeLabel = "";
-  document.querySelectorAll(".rail-nav a, .main-nav a").forEach((link) => {
+  document.querySelectorAll(".rail-nav a").forEach((link) => {
     const isActive = link.getAttribute("href") === current;
     link.classList.toggle("active", isActive);
     if (isActive) {
@@ -138,8 +187,12 @@ export async function requireSession() {
     }
     document.querySelectorAll("[data-logout]").forEach((button) => {
       button.addEventListener("click", async () => {
-        await api("/api/auth/logout", { method: "POST" });
-        location.href = "login.html";
+        try {
+          await api("/api/auth/logout", { method: "POST" });
+        } catch {
+        } finally {
+          location.href = "login.html";
+        }
       });
     });
     setupNav();

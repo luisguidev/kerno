@@ -7,12 +7,14 @@ from ..database import get_session
 from ..models import (
     AIAnalysis,
     Allocation,
+    Assunto,
     FeynmanNote,
     ReviewCompletion,
     StudyCard,
     Subject,
     User,
 )
+from ..routes.assuntos import owned_assunto
 from ..schemas import CardCreate, CardOut, CardUpdate
 from ..timeutil import utcnow
 from .weeks import allocate_card
@@ -39,20 +41,46 @@ def subject_payload(subject: Subject | None) -> dict | None:
     }
 
 
-def card_payload(db: DBSession, card: StudyCard, subjects: dict) -> dict:
+def assunto_payload(assunto: Assunto | None) -> dict | None:
+    if not assunto:
+        return None
+    return {"id": assunto.id, "subject_id": assunto.subject_id, "name": assunto.name}
+
+
+def hierarchy_maps(db: DBSession, user_id: int) -> tuple[dict, dict]:
+    subjects = {
+        subject.id: subject_payload(subject)
+        for subject in db.exec(
+            select(Subject).where(Subject.user_id == user_id)
+        ).all()
+    }
+    assuntos = {
+        assunto.id: assunto_payload(assunto)
+        for assunto in db.exec(
+            select(Assunto).where(Assunto.user_id == user_id)
+        ).all()
+    }
+    return subjects, assuntos
+
+
+def card_payload(
+    db: DBSession, card: StudyCard, subjects: dict, assuntos: dict
+) -> dict:
     allocations = db.exec(
         select(Allocation).where(Allocation.card_id == card.id)
     ).all()
     return {
         "id": card.id,
         "subject_id": card.subject_id,
-        "title": card.title,
+        "assunto_id": card.assunto_id,
+        "topico": card.topico,
         "description": card.description,
         "status": card.status,
         "difficulty": card.difficulty,
         "created_at": card.created_at,
         "updated_at": card.updated_at,
         "subject": subjects.get(card.subject_id),
+        "assunto": assuntos.get(card.assunto_id),
         "allocation_count": len(allocations),
     }
 
@@ -66,13 +94,8 @@ def list_cards(
         .where(StudyCard.user_id == user.id)
         .order_by(StudyCard.created_at.desc(), StudyCard.id.desc())
     ).all()
-    subjects = {
-        subject.id: subject_payload(subject)
-        for subject in db.exec(
-            select(Subject).where(Subject.user_id == user.id)
-        ).all()
-    }
-    return [card_payload(db, card, subjects) for card in cards]
+    subjects, assuntos = hierarchy_maps(db, user.id)
+    return [card_payload(db, card, subjects, assuntos) for card in cards]
 
 
 @router.post("", response_model=CardOut, status_code=201)
@@ -84,11 +107,15 @@ def create_card(
     subject = db.get(Subject, payload.subject_id)
     if not subject or subject.user_id != user.id:
         raise HTTPException(status_code=404, detail="Matéria não encontrada")
+    assunto = owned_assunto(db, user.id, payload.assunto_id)
+    if assunto.subject_id != payload.subject_id:
+        raise HTTPException(status_code=400, detail="O assunto não pertence à matéria")
 
     card = StudyCard(
         user_id=user.id,
         subject_id=payload.subject_id,
-        title=payload.title,
+        assunto_id=payload.assunto_id,
+        topico=payload.topico,
         description=payload.description,
         difficulty=payload.difficulty,
     )
@@ -100,7 +127,12 @@ def create_card(
 
     db.commit()
     db.refresh(card)
-    return card_payload(db, card, {subject.id: subject_payload(subject)})
+    return card_payload(
+        db,
+        card,
+        {subject.id: subject_payload(subject)},
+        {assunto.id: assunto_payload(assunto)},
+    )
 
 
 @router.patch("/{card_id}", response_model=CardOut)
@@ -112,23 +144,27 @@ def update_card(
 ):
     card = owned_card(db, user.id, card_id)
     data = payload.model_dump(exclude_unset=True)
+    subject_id = data.get("subject_id", card.subject_id)
     if "subject_id" in data:
-        subject = db.get(Subject, data["subject_id"])
+        subject = db.get(Subject, subject_id)
         if not subject or subject.user_id != user.id:
             raise HTTPException(status_code=404, detail="Matéria não encontrada")
+    if "assunto_id" in data or "subject_id" in data:
+        assunto_id = data.get("assunto_id", card.assunto_id)
+        if assunto_id is not None:
+            assunto = owned_assunto(db, user.id, assunto_id)
+            if assunto.subject_id != subject_id:
+                raise HTTPException(
+                    status_code=400, detail="O assunto não pertence à matéria"
+                )
     for field, value in data.items():
         setattr(card, field, value)
     card.updated_at = utcnow()
     db.add(card)
     db.commit()
     db.refresh(card)
-    subjects = {
-        subject.id: subject_payload(subject)
-        for subject in db.exec(
-            select(Subject).where(Subject.user_id == user.id)
-        ).all()
-    }
-    return card_payload(db, card, subjects)
+    subjects, assuntos = hierarchy_maps(db, user.id)
+    return card_payload(db, card, subjects, assuntos)
 
 
 @router.delete("/{card_id}")

@@ -64,13 +64,26 @@ class Area(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class Assunto(SQLModel, table=True):
+    __tablename__ = "assuntos"
+    __table_args__ = (UniqueConstraint("user_id", "subject_id", "name_key"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    subject_id: int = Field(foreign_key="subjects.id", index=True)
+    name: str
+    name_key: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class StudyCard(SQLModel, table=True):
     __tablename__ = "study_cards"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
     subject_id: int = Field(foreign_key="subjects.id", index=True)
-    title: str
+    assunto_id: Optional[int] = Field(default=None, foreign_key="assuntos.id", index=True)
+    topico: str
     description: Optional[str] = None
     status: str = Field(default="backlog", index=True)
     difficulty: int = Field(default=3)
