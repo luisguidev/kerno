@@ -112,9 +112,9 @@ def test_registration_login_and_isolation(client):
 
 def test_areas_are_normalized(client):
     register(client, "aluno7")
-    created = client.post("/api/areas", json={"name": " Matemática "})
+    created = client.post("/api/areas", json={"name": " Exatas "})
     assert created.status_code == 201, created.text
-    duplicate = client.post("/api/areas", json={"name": "matematica"})
+    duplicate = client.post("/api/areas", json={"name": "exatas"})
     assert duplicate.status_code == 409
 
     subject = client.post(
@@ -128,7 +128,35 @@ def test_areas_are_normalized(client):
     )
     assert subject.status_code == 201, subject.text
     assert subject.json()["area"] == "Matemática"
-    assert [area["name"] for area in client.get("/api/areas").json()] == ["Matemática"]
+    areas = {area["name"] for area in client.get("/api/areas").json()}
+    assert {"Matemática", "Natureza", "Humanas", "Linguagens", "Exatas"} <= areas
+
+
+def test_registration_creates_default_areas(client):
+    register(client, "aluno_areas_padrao")
+    areas = {area["name"] for area in client.get("/api/areas").json()}
+    assert areas == {"Matemática", "Natureza", "Humanas", "Linguagens"}
+
+
+def test_registration_without_email_allows_multiple_users(client):
+    first = client.post(
+        "/api/auth/register",
+        json={"username": "sem_email_1", "password": "SenhaForte@2026"},
+    )
+    assert first.status_code == 200, first.text
+    client.post("/api/auth/logout")
+
+    second = client.post(
+        "/api/auth/register",
+        json={"username": "sem_email_2", "password": "SenhaForte@2026"},
+    )
+    assert second.status_code == 200, second.text
+
+    duplicate = client.post(
+        "/api/auth/register",
+        json={"username": "sem_email_1", "password": "SenhaForte@2026"},
+    )
+    assert duplicate.status_code == 409
 
 
 def test_weeks_rules_and_three_week_review(client, engine):
@@ -227,6 +255,25 @@ def test_card_can_be_scheduled_on_several_days(client):
     assert blocked.status_code == 409
     still_one = client.get(f"/api/weeks/{week.isoformat()}").json()
     assert len([item for item in still_one["days"][2]["items"] if not item["is_review"]]) == 1
+
+
+def test_deleting_allocation_removes_review_completions(client, engine):
+    register(client, "aluno_revisao_orfa")
+    week = current_week_start()
+    card = create_card(client)
+    assert allocate(client, card["id"], week, 0).status_code == 201
+
+    current = client.get(f"/api/weeks/{week.isoformat()}").json()
+    allocation_id = current["days"][0]["items"][0]["allocation_id"]
+    assert (
+        client.post(f"/api/reviews/{allocation_id}/complete").status_code == 200
+    )
+    with Session(engine) as db:
+        assert db.exec(select(func.count()).select_from(ReviewCompletion)).one() == 1
+
+    assert client.delete(f"/api/allocations/{allocation_id}").status_code == 200
+    with Session(engine) as db:
+        assert db.exec(select(func.count()).select_from(ReviewCompletion)).one() == 0
 
 
 def test_grouped_reviews_and_derived_mastery(client, engine):
@@ -866,7 +913,10 @@ def test_csrf_rejects_cross_site_state_changes(client):
         "/api/areas", json={"name": "Área fetch"}, headers={"Sec-Fetch-Site": "cross-site"}
     )
     assert cross_site_fetch.status_code == 403
-    assert len(client.get("/api/areas").json()) == 1
+    names = {area["name"] for area in client.get("/api/areas").json()}
+    assert "Área local" in names
+    assert "Área externa" not in names
+    assert "Área fetch" not in names
 
 
 def test_login_and_register_rate_limits(client, monkeypatch):

@@ -302,6 +302,14 @@ def delete_allocation(
     week = allocation.week_start
     day = allocation.assigned_day
     card_id = allocation.card_id
+    # Remove as revisões geradas por esta alocação antes de apagar a alocação.
+    for completion in db.exec(
+        select(ReviewCompletion).where(
+            ReviewCompletion.user_id == user.id,
+            ReviewCompletion.source_allocation_id == allocation_id,
+        )
+    ).all():
+        db.delete(completion)
     db.delete(allocation)
     db.flush()
     refresh_card_status(db, user.id, card_id)

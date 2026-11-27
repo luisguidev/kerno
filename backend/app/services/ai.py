@@ -121,25 +121,37 @@ class GeminiProvider:
                 "A análise por IA não está configurada no servidor", 503
             )
         self.client = genai.Client(api_key=GEMINI_API_KEY)
-        self.config = types.GenerateContentConfig(
+        self.config = self._build_config(AI_TIMEOUT_SECONDS)
+
+    @staticmethod
+    def _build_config(timeout_seconds: float) -> types.GenerateContentConfig:
+        return types.GenerateContentConfig(
             temperature=0.2,
             max_output_tokens=4096,
             response_mime_type="application/json",
             response_schema=AnalysisResult,
             system_instruction=SYSTEM_INSTRUCTION,
-            http_options=types.HttpOptions(timeout=int(AI_TIMEOUT_SECONDS * 1000)),
+            http_options=types.HttpOptions(
+                timeout=max(1, int(timeout_seconds * 1000))
+            ),
         )
 
     def analyze(
         self, topico: str, materia: str, assunto: str, content: str
     ) -> AnalysisResult:
         last_error: Exception | None = None
+        deadline = time.monotonic() + AI_TIMEOUT_SECONDS
         for attempt in range(3):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
             try:
                 response = self.client.models.generate_content(
                     model=GEMINI_MODEL,
                     contents=build_prompt(topico, materia, assunto, content),
-                    config=self.config,
+                    # Cada tentativa usa o tempo que ainda resta do orçamento
+                    # total, em vez de repetir o timeout cheio a cada retry.
+                    config=self._build_config(remaining),
                 )
                 result = response.parsed
                 if not isinstance(result, AnalysisResult):
@@ -162,8 +174,11 @@ class GeminiProvider:
                     raise AIAnalysisError("Modelo de IA indisponível.", 502) from exc
                 # 5xx (especialmente 504) é transitório no tier gratuito.
                 if exc.code in {500, 502, 503, 504} and attempt < 2:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 1:
+                        break
                     last_error = exc
-                    time.sleep(1 + attempt)
+                    time.sleep(min(1 + attempt, remaining))
                     continue
                 raise AIAnalysisError(
                     "Não foi possível concluir a análise com a IA.", 502

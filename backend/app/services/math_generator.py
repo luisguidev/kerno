@@ -118,7 +118,9 @@ def _build(
                 break
 
     offset = step
-    while len(unique) < 3:
+    for _ in range(1000):
+        if len(unique) == 3:
+            break
         for sign in (1, -1):
             candidate = round(value + sign * offset, precision)
             if usable(candidate):
@@ -126,6 +128,23 @@ def _build(
                 if len(unique) == 3:
                     break
         offset += step
+
+    if len(unique) < 3:
+        # Fallback para arredondamentos extremos: passos de um quantum
+        # preservam a mesma representação decimal da resposta correta.
+        for factor in range(1, 1000):
+            if len(unique) == 3:
+                break
+            for sign in (1, -1):
+                candidate = round(value + sign * factor * quantum, precision)
+                if (
+                    candidate >= 0
+                    and candidate not in unique
+                    and ("." in fmt(candidate)) == (precision > 0)
+                ):
+                    unique.append(candidate)
+                    if len(unique) == 3:
+                        break
 
     alternatives = random.sample(unique, 3) + [value]
     random.shuffle(alternatives)

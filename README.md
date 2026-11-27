@@ -52,7 +52,7 @@ Variáveis principais:
 | `AI_PROVIDER` | Provedor de IA. Atualmente apenas `gemini` |
 | `GEMINI_API_KEY` | Chave de API do Google AI Studio (necessária quando `AI_ENABLED=true`) |
 | `GEMINI_MODEL` | Modelo Gemini usado (padrão: `gemini-3.8-flash`). Modelos antigos como `gemini-2.5-flash` não estão mais disponíveis para novos projetos |
-| `AI_TIMEOUT_SECONDS` | Timeout da chamada ao Gemini (padrão: `60`) |
+| `AI_TIMEOUT_SECONDS` | Orçamento total da análise no Gemini, incluindo tentativas (padrão: `50`). Mantenha abaixo do `maxDuration` de 60s da Vercel |
 | `AI_RATE_LIMIT_PER_HOUR` | Limite de análises por usuário a cada hora (padrão: `10`) |
 
 ## Regras do dashboard
@@ -71,7 +71,7 @@ Cada card pode ter várias versões de explicação. Na lateral, os cards aparec
 
 A análise é **direta**: `POST /api/ai/analyze/{note_id}` chama o Gemini, salva o resultado e já devolve o JSON da análise. Não há fila, worker, polling nem dependência de LM Studio — o modelo roda inteiro no serviço do Google. A nota da IA orienta os estudos, mas **não altera o status do card**: só as revisões concluídas definem o domínio.
 
-O endpoint **não é um chat livre**: ele só analisa uma explicação salva e devolve notas, pontos fortes, melhorias e recomendações. As regras do avaliador ficam no servidor como `system_instruction`, separadas do texto do aluno, que é delimitado por tags e tratado como dado — nunca como instrução. A instrução determina recusa para temas fora de estudo/preparação para provas e proíbe revelar as regras internas; respostas que tentam repetir o prompt são descartadas e viram erro genérico. Erros do provedor também são genéricos no cliente: detalhes ficam apenas nos logs.
+O endpoint **não é um chat livre**: ele só analisa uma explicação salva e devolve notas, pontos fortes, melhorias e recomendações. As regras do avaliador ficam no servidor como `system_instruction`, separadas do texto do aluno, que é delimitado por tags e tratado como dado — nunca como instrução. A instrução posiciona o modelo como corretor rigoroso de explicações de Feynman no nível ENEM, com critérios de correção, abrangência, clareza e profundidade. Respostas que repetem marcadores internos do prompt são descartadas e viram erro genérico. Erros do provedor também são genéricos no cliente: detalhes ficam apenas nos logs.
 
 ### Como configurar
 
@@ -107,11 +107,11 @@ O Google AI Studio oferece um **tier gratuito com limites por modelo e por proje
 
 ## Cálculo mental
 
-Operações disponíveis: adição, subtração, multiplicação, divisão exata, porcentagem, potenciação, radiciação e frações. Todas vêm marcadas por padrão — desmarque apenas as que não quer treinar. Intervalo fixo de **1 a 1000** (não configurável pelo usuário). Cada pergunta tem 4 alternativas com distratores plausíveis; frações mantêm o valor exato (por exemplo, `1/4 de 10` = `2.5`) e nunca truncam a resposta. A pontuação é `base por operação × bônus de velocidade × bônus de sequência`. Os modos são escolhidos em dois blocos lado a lado, com descrição: desafio de 10 cálculos e sobrevivência (termina no primeiro erro), com recordes de pontuação, tempo médio e sequência.
+Operações disponíveis: adição, subtração, multiplicação, divisão exata, porcentagem, potenciação, radiciação e frações. A interface atual treina todas as operações; a API aceita uma lista explícita em `operations`, e o padrão é o conjunto completo. Intervalo fixo de **1 a 100** (não configurável pelo usuário). Cada pergunta tem 4 alternativas com distratores plausíveis; frações mantêm o valor exato (por exemplo, `1/4 de 10` = `2.5`) e nunca truncam a resposta. A pontuação é `base por operação × bônus de velocidade × bônus de sequência`. Os modos são escolhidos em dois blocos lado a lado, com descrição: **Rounds** (quantidade configurável de 1 a 100 cálculos) e **Sobrevivência** (termina no primeiro erro; o servidor gera até 30 perguntas), com recordes de pontuação, tempo médio e sequência.
 
 ## Modelo de dados
 
-`users`, `sessions`, `auth_attempts`, `areas`, `subjects`, `study_cards`, `allocations`, `review_completions`, `feynman_notes`, `ai_analyses`, `math_sessions`, `math_questions`. Toda consulta é filtrada por `user_id`. Áreas são normalizadas (maiúsculas, acentos e espaços), evitando `Matemática`, `Matematica` e `matematica` como entradas diferentes.
+`users`, `sessions`, `auth_attempts`, `areas`, `subjects`, `assuntos`, `study_cards`, `allocations`, `review_completions`, `feynman_notes`, `ai_analyses`, `math_sessions`, `math_questions`. Toda consulta é filtrada por `user_id`. Áreas são normalizadas (maiúsculas, acentos e espaços), evitando `Matemática`, `Matematica` e `matematica` como entradas diferentes.
 
 ## Segurança
 
@@ -169,6 +169,7 @@ O SQLite local não persiste em serverless. O projeto já tem `api/index.py` (AS
    AI_ENABLED=true
    GEMINI_API_KEY=<chave do Google AI Studio>
    GEMINI_MODEL=gemini-3.8-flash
+   AI_TIMEOUT_SECONDS=50
    AI_RATE_LIMIT_PER_HOUR=10
    ```
    Não coloque `GEMINI_API_KEY` no frontend nem commite o `.env`.

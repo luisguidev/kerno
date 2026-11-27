@@ -25,6 +25,7 @@ from .models import Session as SessionModel
 from .models import Subject, User
 from .security import client_ip_hash, security_log
 from .schemas import UserLogin, UserOut, UserRegister
+from .services.areas import resolve_area_name
 from .timeutil import utcnow
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -143,9 +144,12 @@ def register(
     enforce_auth_limit(
         db, "register", username, ip_hash, AUTH_REGISTER_MAX_PER_HOUR, 60
     )
-    existing = db.exec(
-        select(User).where((User.username == username) | (User.email == email))
-    ).first()
+    query = select(User).where(User.username == username)
+    if email:
+        query = select(User).where(
+            or_(User.username == username, User.email == email)
+        )
+    existing = db.exec(query).first()
     if existing:
         security_log(
             "auth.register.denied", request=request, username=username, reason="duplicate"
@@ -163,11 +167,14 @@ def register(
     db.flush()
 
     for name, area, color, difficulty in DEFAULT_SUBJECTS:
+        # Cria (ou reutiliza) a área antes da matéria para que /api/areas já
+        # venha preenchido para usuários recém-cadastrados.
+        area_name = resolve_area_name(db, user.id, area)
         db.add(
             Subject(
                 user_id=user.id,
                 name=name,
-                area=area,
+                area=area_name,
                 color_hex=color,
                 difficulty=difficulty,
             )
