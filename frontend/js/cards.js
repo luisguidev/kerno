@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { escapeHtml, openModal, requireSession, setupAllocation, toast } from "./ui.js";
+import { autosizeTextarea, escapeHtml, openModal, requireSession, setupAllocation, toast } from "./ui.js";
 
 let subjects = [];
 let cards = [];
@@ -9,6 +9,10 @@ let selectedSubjectId = null;
 let selectedAssuntoId = null;
 let subjectArea = "all";
 let cardArea = "all";
+
+const descriptionInput = document.getElementById("card-description");
+descriptionInput?.addEventListener("input", () => autosizeTextarea(descriptionInput));
+autosizeTextarea(descriptionInput);
 
 const colorPalette = [
   "#3B82F6", "#6366F1", "#8B5CF6", "#A855F7", "#EC4899", "#EF4444",
@@ -104,7 +108,7 @@ function paletteHtml(selectedId, withActions = false) {
       ([area, items]) => `
       <div class="area-group">
         <div class="area-title">
-          <span class="area-dot" style="background:${escapeHtml(items[0].color_hex || "#94a3b8")}"></span>
+          <span class="area-dot" style="background:${escapeHtml(areaColor(area) || items[0]?.color_hex || "#94a3b8")}"></span>
           ${escapeHtml(area)}
         </div>
         ${items
@@ -142,26 +146,38 @@ function renderSelectedSubject() {
     : '<span class="placeholder">Selecione uma matéria na lateral.</span>';
 }
 
+function areaColor(name) {
+  const match = areas.find((area) => areaKey(area.name) === areaKey(name));
+  return match?.color_hex || null;
+}
+
 function areaOptions(items) {
-  const areas = Array.from(new Set(items.map((item) => item.subject?.area || item.area || "Sem área"))).sort();
+  const names = Array.from(
+    new Set(items.map((item) => item.subject?.area || item.area || "Sem área"))
+  ).sort((a, b) => a.localeCompare(b, "pt-BR"));
   return [
-    { key: "all", label: `Todas (${items.length})` },
-    ...areas.map((area) => ({
-      key: area,
-      label: `${area} (${items.filter((item) => (item.subject?.area || item.area || "Sem área") === area).length})`,
+    { key: "all", label: `Todas (${items.length})`, color: null },
+    ...names.map((name) => ({
+      key: name,
+      label: `${name} (${items.filter((item) => (item.subject?.area || item.area || "Sem área") === name).length})`,
+      color: areaColor(name),
     })),
   ];
 }
 
 function renderFilters(root, options, activeKey, attribute) {
   root.innerHTML = options
-    .map(
-      (option) => `
-      <button type="button" class="btn btn-secondary filter-chip ${activeKey === option.key ? "is-active" : ""}"
-              ${attribute}="${escapeHtml(option.key)}" aria-pressed="${activeKey === option.key}">
+    .map((option) => {
+      const active = activeKey === option.key;
+      const colorAttr = option.color
+        ? `style="--filter-color:${escapeHtml(option.color)}" data-area-color="true"`
+        : "";
+      return `
+      <button type="button" class="btn btn-secondary filter-chip ${active ? "is-active" : ""}"
+              ${attribute}="${escapeHtml(option.key)}" ${colorAttr} aria-pressed="${active}">
         ${escapeHtml(option.label)}
-      </button>`
-    )
+      </button>`;
+    })
     .join("");
 }
 
@@ -512,6 +528,7 @@ document.getElementById("card-form").addEventListener("submit", async (event) =>
       },
     });
     form.reset();
+    autosizeTextarea(descriptionInput);
     renderAssuntoSelect();
     await load();
     toast("Card criado", "success");
@@ -550,7 +567,7 @@ document.getElementById("card-list").addEventListener("click", (event) => {
     `<div class="field"><label>Matéria</label><div id="c-subject-picker"></div></div>
      <div class="field"><label for="c-assunto">Assunto</label><select id="c-assunto"></select></div>
      <div class="field"><label for="c-topico">Tópico</label><input id="c-topico" value="${escapeHtml(card.topico)}"></div>
-     <div class="field"><label for="c-description">Descrição</label><textarea id="c-description" style="min-height:100px">${escapeHtml(card.description || "")}</textarea></div>
+     <div class="field"><label for="c-description">Descrição</label><textarea id="c-description" class="textarea-autosize" rows="1">${escapeHtml(card.description || "")}</textarea></div>
      <div class="field"><label for="c-difficulty">Dificuldade</label><select id="c-difficulty">
        ${[1, 2, 3, 4, 5].map((value) => `<option value="${value}" ${value === card.difficulty ? "selected" : ""}>${value}</option>`).join("")}
      </select></div>
@@ -561,6 +578,9 @@ document.getElementById("card-list").addEventListener("click", (event) => {
      <div class="form-actions"><button class="btn btn-primary" id="save" type="button">Salvar</button></div>`,
     (root, close) => {
       let assuntoId = card.assunto_id || null;
+      const description = root.querySelector("#c-description");
+      description.addEventListener("input", () => autosizeTextarea(description));
+      requestAnimationFrame(() => autosizeTextarea(description));
       const assuntoSelect = root.querySelector("#c-assunto");
       const getSubjectId = renderSubjectPicker(
         root.querySelector("#c-subject-picker"),

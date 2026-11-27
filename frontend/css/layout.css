@@ -329,24 +329,6 @@
   align-items: start;
 }
 
-.card-picker {
-  padding: 20px;
-  border: var(--border-thin);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.card-picker h2 {
-  font-size: var(--step-1);
-}
-
-.card-picker > p {
-  margin: 6px 0 12px;
-  color: var(--muted);
-  font-size: 0.82rem;
-  line-height: 1.6;
-}
-
 .explainer {
   padding: 20px;
   border: var(--border-thin);
@@ -368,7 +350,7 @@
 }
 
 .versions-section {
-  margin-top: 18px;
+  margin-top: 16px;
   padding: 20px;
   border: var(--border-thin);
   border-radius: var(--radius-lg);
@@ -700,16 +682,22 @@ body.auth-page {
   line-height: 1.7;
 }
 
+.auth-aside > :last-child {
+  margin-bottom: 0;
+}
+
 .value-list {
   display: grid;
-  gap: 15px;
-  margin-top: 6px;
+  gap: 16px;
+  margin-top: 8px;
 }
 
 .value-list li {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  padding: 0;
+  border: 0;
 }
 
 .value-icon {
@@ -755,13 +743,11 @@ body.auth-page {
 }
 
 .auth-form {
-  margin-top: 26px;
+  margin-top: 28px;
 }
 
 .auth-switch {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: var(--border-thin);
+  margin-top: 24px;
   color: var(--muted);
   font-size: 0.85rem;
   text-align: center;
@@ -808,7 +794,6 @@ body.auth-page {
   }
 
   .backlog,
-  .card-picker,
   .subject-panel {
     position: static;
     max-height: none;

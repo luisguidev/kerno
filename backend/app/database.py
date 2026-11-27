@@ -151,14 +151,63 @@ def migrate_topics(target_engine: Engine) -> None:
                 )
 
 
+def migrate_areas(target_engine: Engine) -> None:
+    """Adiciona cor às áreas e preenche a partir das matérias existentes."""
+    inspector = inspect(target_engine)
+    tables = inspector.get_table_names()
+    if "areas" not in tables:
+        return
+    columns = {column["name"] for column in inspector.get_columns("areas")}
+    with target_engine.begin() as connection:
+        if "color_hex" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE areas ADD COLUMN color_hex VARCHAR NOT NULL DEFAULT '#94a3b8'"
+            )
+        # Preenche cor da área com a cor da primeira matéria da área (se existir).
+        if "subjects" in tables:
+            connection.exec_driver_sql(
+                """
+                UPDATE areas
+                SET color_hex = (
+                    SELECT s.color_hex FROM subjects s
+                    WHERE s.user_id = areas.user_id AND s.area = areas.name
+                    ORDER BY s.id
+                    LIMIT 1
+                )
+                WHERE (color_hex IS NULL OR color_hex = '#94a3b8')
+                  AND EXISTS (
+                    SELECT 1 FROM subjects s
+                    WHERE s.user_id = areas.user_id AND s.area = areas.name
+                  )
+                """
+            )
+
+
 def create_db_and_tables() -> None:
     SQLModel.metadata.create_all(engine)
     migrate_allocations(engine)
     migrate_topics(engine)
+    migrate_areas(engine)
     with Session(engine) as session:
-        pairs = session.exec(select(Subject.user_id, Subject.area)).all()
-        for user_id, area in pairs:
+        from .models import Area
+
+        pairs = session.exec(select(Subject.user_id, Subject.area, Subject.color_hex)).all()
+        for user_id, area, color_hex in pairs:
             resolve_area_name(session, user_id, area)
+        session.commit()
+        # Garante que áreas sem cor personalizada herdem cor de uma matéria.
+        areas = session.exec(select(Area)).all()
+        for area in areas:
+            if area.color_hex and area.color_hex != "#94a3b8":
+                continue
+            subject = session.exec(
+                select(Subject).where(
+                    Subject.user_id == area.user_id, Subject.area == area.name
+                )
+            ).first()
+            if subject and subject.color_hex:
+                area.color_hex = subject.color_hex
+                session.add(area)
         session.commit()
 
 

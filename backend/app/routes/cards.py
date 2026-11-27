@@ -29,7 +29,7 @@ def owned_card(db: DBSession, user_id: int, card_id: int) -> StudyCard:
     return card
 
 
-def subject_payload(subject: Subject | None) -> dict | None:
+def subject_payload(subject: Subject | None, area_color: str | None = None) -> dict | None:
     if not subject:
         return None
     return {
@@ -37,6 +37,7 @@ def subject_payload(subject: Subject | None) -> dict | None:
         "name": subject.name,
         "area": subject.area,
         "color_hex": subject.color_hex,
+        "area_color_hex": area_color,
         "difficulty": subject.difficulty,
     }
 
@@ -48,8 +49,14 @@ def assunto_payload(assunto: Assunto | None) -> dict | None:
 
 
 def hierarchy_maps(db: DBSession, user_id: int) -> tuple[dict, dict]:
+    from ..models import Area
+
+    area_colors = {
+        area.name: area.color_hex
+        for area in db.exec(select(Area).where(Area.user_id == user_id)).all()
+    }
     subjects = {
-        subject.id: subject_payload(subject)
+        subject.id: subject_payload(subject, area_colors.get(subject.area))
         for subject in db.exec(
             select(Subject).where(Subject.user_id == user_id)
         ).all()

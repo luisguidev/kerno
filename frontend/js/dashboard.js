@@ -9,6 +9,7 @@ import {
   toast,
   weekLabel,
 } from "./ui.js";
+import { createCardTree, readTreeState } from "./card-tree.js";
 
 const state = {
   currentWeek: mondayIso(),
@@ -16,27 +17,12 @@ const state = {
   focus: null,
   cards: [],
   selectedBacklogId: null,
-  backlogArea: "all",
+  backlogFilter: "all",
   backlogQuery: "",
+  collapsedAreas: readTreeState("kerno.backlog.areas.collapsed"),
   collapsedSubjects: readTreeState("kerno.backlog.subjects.collapsed"),
   collapsedAssuntos: readTreeState("kerno.backlog.assuntos.collapsed"),
 };
-
-function readTreeState(key) {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(key) || "[]"));
-  } catch {
-    return new Set();
-  }
-}
-
-function saveTreeState(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(Array.from(value)));
-  } catch {
-    return;
-  }
-}
 
 const params = new URLSearchParams(location.search);
 const requestedWeek = params.get("week");
@@ -225,34 +211,33 @@ function backlogCards() {
   return state.cards;
 }
 
-function renderBacklogFilters(cards) {
-  const root = document.getElementById("backlog-filters");
-  const areas = Array.from(new Set(cards.map((card) => card.subject?.area || "Sem área"))).sort();
-  const options = [
-    { key: "all", label: `Todas (${cards.length})` },
-    ...areas.map((area) => ({
-      key: area,
-      label: `${area} (${cards.filter((card) => (card.subject?.area || "Sem área") === area).length})`,
-    })),
-  ];
-  root.innerHTML = options
-    .map(
-      (option) => `
-      <button type="button" class="btn btn-secondary filter-chip ${state.backlogArea === option.key ? "is-active" : ""}"
-              data-backlog-area="${escapeHtml(option.key)}" aria-pressed="${state.backlogArea === option.key}">
-        ${escapeHtml(option.label)}
-      </button>`
-    )
-    .join("");
-  root.querySelectorAll("[data-backlog-area]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.backlogArea = button.dataset.backlogArea;
-      renderBacklog(backlogCards());
-    });
-  });
-}
+const backlogTree = createCardTree({
+  filtersRoot: document.getElementById("backlog-filters"),
+  groupsRoot: document.getElementById("backlog-groups"),
+  getCards: backlogCards,
+  getFilter: () => state.backlogFilter,
+  setFilter: (filter) => {
+    state.backlogFilter = filter;
+    renderBacklog(backlogCards());
+  },
+  getQuery: () => state.backlogQuery,
+  collapsedAreas: state.collapsedAreas,
+  collapsedSubjects: state.collapsedSubjects,
+  collapsedAssuntos: state.collapsedAssuntos,
+  storageKeys: {
+    area: "kerno.backlog.areas.collapsed",
+    subject: "kerno.backlog.subjects.collapsed",
+    assunto: "kerno.backlog.assuntos.collapsed",
+  },
+  getSelectedId: () => state.selectedBacklogId,
+  cardExtraHtml: (card) =>
+    card.weekCount
+      ? `<small class="schedule-count">${card.weekCount} agendamento${card.weekCount > 1 ? "s" : ""} nesta semana</small>`
+      : "",
+  draggable: () => isPlanning(),
+});
 
-function renderBacklog(cards) {
+function renderBacklog() {
   const notice = document.getElementById("backlog-notice");
   const planning = isPlanning();
   notice.className = planning ? "prose muted" : "prose callout callout--warn";
@@ -260,120 +245,15 @@ function renderBacklog(cards) {
     ? "Selecione um card e clique em um dia da grade, ou arraste-o até lá. O mesmo card pode ir a vários dias."
     : "O planejamento só acontece na semana atual. Use o botão “Hoje” no cabeçalho para liberar a edição.";
 
-  renderBacklogFilters(cards);
-
-  const query = state.backlogQuery.trim().toLocaleLowerCase("pt-BR");
-  const visible = cards.filter((card) => {
-    const area = card.subject?.area || "Sem área";
-    const matchesArea = state.backlogArea === "all" || area === state.backlogArea;
-    const haystack = `${card.topico} ${card.subject?.name || ""} ${card.assunto?.name || ""} ${area}`
-      .toLocaleLowerCase("pt-BR");
-    return matchesArea && (!query || haystack.includes(query));
-  });
-
-  const root = document.getElementById("backlog-groups");
-  if (!visible.length) {
-    root.innerHTML = cards.length
-      ? '<p class="empty-hint">Nenhum card corresponde à busca ou ao filtro atual.</p>'
-      : '<p class="empty-hint">A fila está vazia. Crie cards na página Cards para começar a planejar.</p>';
-    return;
-  }
-
-  const subjectTree = new Map();
-  visible.forEach((card) => {
-    const subjectId = card.subject_id || 0;
-    const assuntoId = card.assunto?.id || 0;
-    if (!subjectTree.has(subjectId)) {
-      subjectTree.set(subjectId, {
-        id: subjectId,
-        name: card.subject?.name || "Sem matéria",
-        color: card.subject?.color_hex || "#94a3b8",
-        assuntos: new Map(),
-      });
-    }
-    const subject = subjectTree.get(subjectId);
-    if (!subject.assuntos.has(assuntoId)) {
-      subject.assuntos.set(assuntoId, {
-        id: assuntoId,
-        name: card.assunto?.name || "Sem assunto",
-        cards: [],
-      });
-    }
-    subject.assuntos.get(assuntoId).cards.push(card);
-  });
-
-  const cardHtml = (card) => `
-    <div class="palette-card ${state.selectedBacklogId === card.id ? "selected" : ""}"
-         style="--tile-color:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"
-         data-card-id="${card.id}" draggable="${planning}" tabindex="0">
-      <div>
-        <strong>${escapeHtml(card.topico)}</strong>
-        <small>${escapeHtml(card.subject?.name || "")}${card.assunto?.name ? ` · ${escapeHtml(card.assunto.name)}` : ""}</small>
-        ${card.weekCount ? `<small class="schedule-count">${card.weekCount} agendamento${card.weekCount > 1 ? "s" : ""} nesta semana</small>` : ""}
-      </div>
-    </div>`;
-
-  root.innerHTML = Array.from(subjectTree.values())
-    .map((subject) => {
-      const subjectOpen = !state.collapsedSubjects.has(subject.id);
-      const subjectCount = Array.from(subject.assuntos.values()).reduce(
-        (sum, assunto) => sum + assunto.cards.length,
-        0
-      );
-      return `
-      <div class="area-group tree-group">
-        <button class="area-title tree-toggle tree-node--subject" type="button"
-                data-tree-toggle="subject" data-tree-id="${subject.id}"
-                aria-expanded="${subjectOpen}"
-                style="--tile-color:${escapeHtml(subject.color)}">
-          <span class="tree-chevron">${subjectOpen ? "▾" : "▸"}</span>
-          <span class="area-dot" style="background:${escapeHtml(subject.color)}"></span>
-          ${escapeHtml(subject.name)} <span class="area-count">${subjectCount}</span>
-        </button>
-        ${subjectOpen
-          ? `<div class="tree-children">
-              ${Array.from(subject.assuntos.values())
-                .map((assunto) => {
-                  const assuntoOpen = !state.collapsedAssuntos.has(assunto.id);
-                  return `
-                  <div class="tree-node tree-node--assunto">
-                    <button class="area-title tree-toggle tree-node--assunto-title" type="button"
-                            data-tree-toggle="assunto" data-tree-id="${assunto.id}"
-                            aria-expanded="${assuntoOpen}">
-                      <span class="tree-chevron">${assuntoOpen ? "▾" : "▸"}</span>
-                      ${escapeHtml(assunto.name)} <span class="area-count">${assunto.cards.length}</span>
-                    </button>
-                    ${assuntoOpen ? `<div class="tree-children tree-children--cards">${assunto.cards.map(cardHtml).join("")}</div>` : ""}
-                  </div>`;
-                })
-                .join("")}
-            </div>`
-          : ""}
-      </div>`;
-    })
-    .join("");
-
-  root.querySelectorAll("[data-tree-toggle]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const kind = button.dataset.treeToggle;
-      const id = Number(button.dataset.treeId);
-      const collapsed = kind === "subject" ? state.collapsedSubjects : state.collapsedAssuntos;
-      if (collapsed.has(id)) collapsed.delete(id);
-      else collapsed.add(id);
-      saveTreeState(
-        kind === "subject" ? "kerno.backlog.subjects.collapsed" : "kerno.backlog.assuntos.collapsed",
-        collapsed
-      );
-      renderBacklog(cards);
-    });
-  });
+  backlogTree.render();
 
   if (!planning) return;
+  const root = document.getElementById("backlog-groups");
   root.querySelectorAll(".palette-card").forEach((element) => {
     const id = Number(element.dataset.cardId);
     element.addEventListener("click", () => {
       state.selectedBacklogId = state.selectedBacklogId === id ? null : id;
-      renderBacklog(cards);
+      renderBacklog();
     });
     element.addEventListener("keydown", (event) => {
       if (event.key === "Enter") element.click();

@@ -8,7 +8,6 @@
 .app-shell .subject-panel,
 .app-shell .composer,
 .app-shell .library-section,
-.app-shell .card-picker,
 .app-shell .explainer,
 .app-shell .versions-section,
 .app-shell .setup-section,
@@ -90,7 +89,7 @@
 }
 
 .app-shell .example-dialog > div.is-good {
-  border-left-color: var(--success);
+  border-left-color: var(--status-good);
 }
 
 .app-shell .subject-chip.is-selected {
@@ -123,6 +122,12 @@
   color: var(--primary);
 }
 
+.app-shell .btn-secondary:focus-visible,
+.auth-shell .btn-secondary:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 4px;
+}
+
 .app-shell .btn-tertiary,
 .auth-shell .btn-tertiary {
   color: var(--primary);
@@ -145,8 +150,43 @@
 
 .app-shell .filter-chip.is-active,
 .auth-shell .filter-chip.is-active {
-  color: var(--primary);
+  color: var(--text);
+  font-weight: 850;
+  text-decoration: underline;
   text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.app-shell .filter-chip[data-subject-filter],
+.app-shell .filter-chip[data-area-filter],
+.app-shell .filter-chip[data-area-color] {
+  color: var(--filter-color);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.app-shell .filter-chip[data-subject-filter]:hover,
+.app-shell .filter-chip[data-subject-filter]:focus-visible,
+.app-shell .filter-chip[data-area-filter]:hover,
+.app-shell .filter-chip[data-area-filter]:focus-visible,
+.app-shell .filter-chip[data-area-color]:hover,
+.app-shell .filter-chip[data-area-color]:focus-visible {
+  border-color: var(--filter-color);
+  color: var(--filter-color);
+  text-decoration-thickness: 2px;
+}
+
+.app-shell .filter-chip[data-subject-filter].is-active,
+.app-shell .filter-chip[data-area-filter].is-active,
+.app-shell .filter-chip[data-area-color].is-active {
+  border-color: var(--filter-color);
+  background: transparent;
+  color: var(--filter-color);
+  font-weight: 850;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 
 .app-shell input:not([type="checkbox"]),
@@ -312,10 +352,6 @@
   color: var(--muted);
 }
 
-.auth-shell .value-list > * + * {
-  border-top: var(--border-thin);
-}
-
 .auth-shell .value-icon {
   width: auto;
   height: auto;
@@ -338,7 +374,15 @@
 }
 
 .app-shell .example-dialog > div.is-bad {
-  border-left-color: var(--danger);
+  border-left-color: var(--status-bad);
+}
+
+.app-shell .example-dialog > div.is-bad strong {
+  color: var(--status-bad);
+}
+
+.app-shell .example-dialog > div.is-good strong {
+  color: var(--status-good);
 }
 
 .app-shell .mode-card:hover,
@@ -350,7 +394,8 @@
 }
 
 .app-shell .callout--ai {
-  border-left-color: var(--blue);
+  border-left-color: var(--status-info);
+  color: var(--text);
 }
 
 .app-shell .palette-card:hover,

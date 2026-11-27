@@ -159,7 +159,6 @@ svg {
 .backlog > p,
 .backlog-note,
 .focus-note,
-.card-picker > p,
 .step,
 .example-dialog p,
 .help-item p,
@@ -257,6 +256,13 @@ textarea {
   min-height: 130px;
   resize: vertical;
   line-height: 1.65;
+}
+
+.textarea-autosize {
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+  resize: none;
 }
 
 form .form-actions {

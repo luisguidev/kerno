@@ -60,35 +60,35 @@
                 <p class="eyebrow">Modo</p>
                 <h2>Escolha o desafio</h2>
               </div>
-              <p class="arena-hint">2 ou 3 valores · 1 a 100</p>
             </div>
             <div class="arena-mode-grid">
-              <button class="arena-mode is-selected" data-mode="fixed10" aria-pressed="true" type="button">
-                <span class="arena-mode__name">Rounds</span>
-                <span class="arena-mode__desc">Você define quantos cálculos e recebe um resumo no fim.</span>
+              <div class="arena-mode" data-mode="fixed10">
+                <div class="arena-mode__head">
+                  <span class="arena-mode__name">Missão de cálculos</span>
+                  <div class="arena-stepper" id="count-control">
+                    <button class="btn btn-tertiary" id="count-down" type="button" aria-label="Diminuir quantidade de cálculos">−</button>
+                    <input id="question-count" type="number" min="1" max="100" step="1" value="10" inputmode="numeric" aria-label="Quantidade de cálculos, de 1 a 100">
+                    <button class="btn btn-tertiary" id="count-up" type="button" aria-label="Aumentar quantidade de cálculos">+</button>
+                  </div>
+                </div>
+                <span class="arena-mode__desc">Defina quantos cálculos quer resolver e responda um por vez até completar todos.</span>
                 <span class="arena-mode__record" data-record="fixed10">
                   <small>recorde do modo</small>
                   <span><strong data-record-score>—</strong> pts · <strong data-record-time>—</strong> · <strong data-record-rounds>—</strong> rounds</span>
                   <small data-record-detail="—">Nenhuma partida finalizada</small>
                 </span>
-              </button>
-              <button class="arena-mode" data-mode="survival" aria-pressed="false" type="button">
+                <button class="btn btn-primary arena-mode__start" data-start-mode="fixed10" type="button">Iniciar</button>
+              </div>
+              <div class="arena-mode" data-mode="survival">
                 <span class="arena-mode__name">Sobrevivência</span>
-                <span class="arena-mode__desc">Sem fim pré-definido: um erro encerra a sequência.</span>
+                <span class="arena-mode__desc">Resolva cálculos em sequência. O desafio termina no primeiro erro, então vá o mais longe que conseguir.</span>
                 <span class="arena-mode__record" data-record="survival">
                   <small>recorde do modo</small>
                   <span><strong data-record-score>—</strong> pts · <strong data-record-time>—</strong> · <strong data-record-rounds>—</strong> rounds</span>
                   <small data-record-detail="—">Nenhuma partida finalizada</small>
                 </span>
-              </button>
-            </div>
-            <div class="arena-config-foot">
-              <div class="arena-stepper" id="count-control">
-                <button class="btn btn-tertiary" id="count-down" type="button" aria-label="Diminuir quantidade de cálculos">−</button>
-                <input id="question-count" type="number" min="1" max="100" step="1" value="10" inputmode="numeric" aria-label="Quantidade de cálculos, de 1 a 100">
-                <button class="btn btn-tertiary" id="count-up" type="button" aria-label="Aumentar quantidade de cálculos">+</button>
+                <button class="btn btn-primary arena-mode__start" data-start-mode="survival" type="button">Iniciar</button>
               </div>
-              <button class="btn btn-primary" id="start" type="button">Começar</button>
             </div>
           </section>
 

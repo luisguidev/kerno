@@ -1,9 +1,13 @@
 import { api } from "./api.js";
-import { escapeHtml, requireSession, setupAllocation, toast } from "./ui.js";
+import { autosizeTextarea, escapeHtml, requireSession, setupAllocation, toast } from "./ui.js";
+import { createCardTree, readTreeState } from "./card-tree.js";
 
 let session = null;
 let currentCard = null;
 const dropZone = document.getElementById("drop-zone");
+const explanationInput = document.getElementById("explanation");
+explanationInput?.addEventListener("input", () => autosizeTextarea(explanationInput));
+autosizeTextarea(explanationInput);
 
 function analysisHtml(analysis) {
   if (!analysis) return "";
@@ -57,11 +61,51 @@ document.getElementById("versions").addEventListener("click", async (event) => {
 });
 
 let allCards = [];
+const pickerState = {
+  filter: "all",
+  collapsedAreas: readTreeState("kerno.feynman.areas.collapsed"),
+  collapsedSubjects: readTreeState("kerno.feynman.subjects.collapsed"),
+  collapsedAssuntos: readTreeState("kerno.feynman.assuntos.collapsed"),
+};
+
+const cardTree = createCardTree({
+  filtersRoot: document.getElementById("card-filters"),
+  groupsRoot: document.getElementById("card-groups"),
+  getCards: () => allCards,
+  getFilter: () => pickerState.filter,
+  setFilter: (filter) => {
+    pickerState.filter = filter;
+    renderPicker();
+  },
+  getQuery: () => document.getElementById("card-filter").value,
+  collapsedAreas: pickerState.collapsedAreas,
+  collapsedSubjects: pickerState.collapsedSubjects,
+  collapsedAssuntos: pickerState.collapsedAssuntos,
+  storageKeys: {
+    area: "kerno.feynman.areas.collapsed",
+    subject: "kerno.feynman.subjects.collapsed",
+    assunto: "kerno.feynman.assuntos.collapsed",
+  },
+  getSelectedId: () => currentCard,
+  draggable: () => true,
+  allocationId: true,
+});
+
+function renderPicker() {
+  cardTree.render();
+  setupAllocation({
+    root: document.getElementById("card-groups"),
+    target: dropZone,
+    selector: "[data-card-id]",
+    kind: "card",
+    onAllocate: allocateCard,
+  });
+}
 
 function allocateCard(cardId) {
   if (!allCards.some((card) => card.id === cardId)) return;
   setCurrentCard(cardId);
-  renderCardGroups();
+  renderPicker();
 }
 
 function setCurrentCard(cardId) {
@@ -78,61 +122,11 @@ function setCurrentCard(cardId) {
   title.classList.toggle("hidden", !card);
   document.getElementById("drop-hint").classList.toggle("hidden", Boolean(card));
   loadNotes();
-  if (card) document.getElementById("explanation").focus();
+  autosizeTextarea(explanationInput);
+  if (card) explanationInput.focus();
 }
 
-function renderCardGroups() {
-  const filter = document.getElementById("card-filter").value.trim().toLowerCase();
-  const visible = allCards.filter((card) =>
-    [card.topico, card.assunto?.name, card.subject?.name, card.subject?.area]
-      .filter(Boolean)
-      .some((value) => value.toLowerCase().includes(filter))
-  );
-  const groups = new Map();
-  visible.forEach((card) => {
-    const area = card.subject?.area || "Sem área";
-    if (!groups.has(area)) groups.set(area, []);
-    groups.get(area).push(card);
-  });
-
-  const root = document.getElementById("card-groups");
-  root.innerHTML = groups.size
-    ? Array.from(groups.entries())
-        .map(
-          ([area, items]) => `
-        <div class="area-group">
-          <div class="area-title">
-            <span class="area-dot" style="background:${escapeHtml(items[0].subject?.color_hex || "#94a3b8")}"></span>
-            ${escapeHtml(area)}
-          </div>
-          ${items
-            .map(
-              (card) => `
-            <div class="palette-card ${currentCard === card.id ? "selected" : ""}"
-                 style="--tile-color:${escapeHtml(card.subject?.color_hex || "#94a3b8")}"
-                 data-card-id="${card.id}" data-allocation-id="${card.id}" draggable="true" tabindex="0">
-              <div>
-                <strong>${escapeHtml(card.topico)}</strong>
-                <small>${escapeHtml(card.subject?.name || "")}${card.assunto?.name ? ` · ${escapeHtml(card.assunto.name)}` : ""}</small>
-              </div>
-            </div>`
-            )
-            .join("")}
-        </div>`
-        )
-        .join("")
-    : '<p class="empty-hint">Nenhum card encontrado.</p>';
-
-  setupAllocation({
-    root,
-    target: dropZone,
-    selector: "[data-card-id]",
-    kind: "card",
-    onAllocate: allocateCard,
-  });
-}
-
-document.getElementById("card-filter").addEventListener("input", renderCardGroups);
+document.getElementById("card-filter").addEventListener("input", renderPicker);
 
 document.getElementById("save-note").addEventListener("click", async () => {
   const content = document.getElementById("explanation").value.trim();
@@ -142,7 +136,8 @@ document.getElementById("save-note").addEventListener("click", async () => {
   }
   try {
     await api(`/api/cards/${currentCard}/notes`, { method: "POST", body: { content } });
-    document.getElementById("explanation").value = "";
+    explanationInput.value = "";
+    autosizeTextarea(explanationInput);
     toast("Versão salva", "success");
     loadNotes();
   } catch (error) {
@@ -155,7 +150,7 @@ requireSession().then(async (user) => {
   if (!session) return;
   try {
     allCards = await api("/api/cards");
-    renderCardGroups();
+    renderPicker();
     const requested = Number(new URLSearchParams(location.search).get("card"));
     if (requested) allocateCard(requested);
   } catch (error) {

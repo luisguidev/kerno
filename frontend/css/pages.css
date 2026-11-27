@@ -118,7 +118,7 @@
 }
 
 .example-dialog > div.is-good {
-  border-left-color: var(--success);
+  border-left-color: var(--status-good);
 }
 
 .example-dialog strong {
@@ -187,7 +187,7 @@
 }
 
 .explainer textarea {
-  min-height: 190px;
+  min-height: 0;
 }
 
 .explainer .drop-zone {

@@ -65,11 +65,18 @@ class SubjectOut(BaseModel):
     name: str
     area: str
     color_hex: str
+    area_color_hex: Optional[str] = None
     difficulty: int
 
 
 class AreaCreate(BaseModel):
     name: str = Field(min_length=1, max_length=60)
+    color_hex: str = Field(default="#94a3b8", pattern=r"^#[0-9A-Fa-f]{6}$")
+
+
+class AreaUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=60)
+    color_hex: Optional[str] = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 class AreaOut(BaseModel):
@@ -77,6 +84,7 @@ class AreaOut(BaseModel):
 
     id: int
     name: str
+    color_hex: str
 
 
 class AssuntoCreate(BaseModel):

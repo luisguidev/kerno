@@ -189,12 +189,19 @@ def get_week(
         card.id: card
         for card in db.exec(select(StudyCard).where(StudyCard.user_id == user.id)).all()
     }
+    from ..models import Area
+
+    area_colors = {
+        area.name: area.color_hex
+        for area in db.exec(select(Area).where(Area.user_id == user.id)).all()
+    }
     subjects = {
         subject.id: {
             "id": subject.id,
             "name": subject.name,
             "area": subject.area,
             "color_hex": subject.color_hex,
+            "area_color_hex": area_colors.get(subject.area),
         }
         for subject in db.exec(
             select(Subject).where(Subject.user_id == user.id)

@@ -188,7 +188,7 @@ function statHtml(label, value) {
 
 function renderModeRecords(records) {
   const modes = records?.modes ?? {};
-  const formatTime = (value) => (value == null ? "—" : `${Number(value).toFixed(1)}s`);
+  const formatTime = (value) => (value == null ? "0.0s" : `${Number(value).toFixed(1)}s`);
 
   const countRounds = (record) => Number(record?.rounds ?? record?.plays ?? 0);
 
@@ -197,9 +197,9 @@ function renderModeRecords(records) {
     if (!root) return;
     const played = countRounds(record) > 0;
     root.dataset.empty = String(!played);
-    root.querySelector("[data-record-score]").textContent = played ? scoreText : "—";
-    root.querySelector("[data-record-time]").textContent = played ? timeText : "—";
-    root.querySelector("[data-record-rounds]").textContent = played ? roundsText : "—";
+    root.querySelector("[data-record-score]").textContent = played ? scoreText : "0";
+    root.querySelector("[data-record-time]").textContent = played ? timeText : "0.0s";
+    root.querySelector("[data-record-rounds]").textContent = played ? roundsText : "0";
     root.querySelector("[data-record-detail]").textContent = played
       ? detailText
       : "Nenhuma partida finalizada";
@@ -312,56 +312,14 @@ function stepQuestionCount(delta) {
 document.getElementById("count-down").addEventListener("click", () => stepQuestionCount(-1));
 document.getElementById("count-up").addEventListener("click", () => stepQuestionCount(1));
 
-function syncCountControl() {
-  const control = document.getElementById("count-control");
-  const enabled = state.mode === "fixed10";
-  control.classList.toggle("is-disabled", !enabled);
-  questionCountInput.disabled = !enabled;
-  control.querySelectorAll("button").forEach((button) => {
-    button.disabled = !enabled;
+document.querySelectorAll("[data-start-mode]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    try {
+      await startSession(button.dataset.startMode);
+    } catch (error) {
+      toast(error.message, "error");
+    }
   });
-}
-
-document.querySelectorAll(".arena-mode").forEach((card) => {
-  card.addEventListener("click", () => {
-    state.mode = card.dataset.mode;
-    document.querySelectorAll(".arena-mode").forEach((other) => {
-      const selected = other === card;
-      other.classList.toggle("is-selected", selected);
-      other.setAttribute("aria-pressed", String(selected));
-    });
-    syncCountControl();
-  });
-});
-
-document.getElementById("start").addEventListener("click", async () => {
-  try {
-    const questionCount = clampQuestionCount(questionCountInput.value);
-    questionCountInput.value = String(questionCount);
-    if (!state.records) await loadRecords();
-    state.baselineRecords = state.records;
-
-    state.session = await api("/api/math/sessions", {
-      method: "POST",
-      body: {
-        mode: state.mode,
-        operations: ALL_OPERATIONS,
-        question_count: questionCount,
-        min_range: 1,
-        max_range: 100,
-      },
-    });
-    state.index = 0;
-    state.correctCount = 0;
-    state.score = 0;
-    state.streak = 0;
-    state.bestStreak = 0;
-    updateStats();
-    showOnly("game-card");
-    renderQuestion();
-  } catch (error) {
-    toast(error.message, "error");
-  }
 });
 
 document.getElementById("alternatives").addEventListener("click", (event) => {
@@ -369,16 +327,46 @@ document.getElementById("alternatives").addEventListener("click", (event) => {
   if (button) answer(Number(button.dataset.index));
 });
 
-document.getElementById("play-again").addEventListener("click", () => {
-  state.session = null;
-  loadRecords();
-  showOnly("config-card");
+async function startSession(mode = state.mode) {
+  const questionCount = clampQuestionCount(questionCountInput.value);
+  questionCountInput.value = String(questionCount);
+  if (!state.records) await loadRecords();
+  state.baselineRecords = state.records;
+
+  state.session = await api("/api/math/sessions", {
+    method: "POST",
+    body: {
+      mode,
+      operations: ALL_OPERATIONS,
+      question_count: questionCount,
+      min_range: 1,
+      max_range: 100,
+    },
+  });
+  state.mode = mode;
+  state.index = 0;
+  state.correctCount = 0;
+  state.score = 0;
+  state.streak = 0;
+  state.bestStreak = 0;
+  state.current = null;
+  state.answered = false;
+  clearTimers();
+  updateStats();
+  showOnly("game-card");
+  renderQuestion();
+}
+
+document.getElementById("play-again").addEventListener("click", async () => {
+  try {
+    await startSession(state.mode);
+  } catch (error) {
+    toast(error.message, "error");
+  }
 });
 
 document.getElementById("quit-game").addEventListener("click", exitSession);
 document.getElementById("quit-summary").addEventListener("click", exitSession);
-
-syncCountControl();
 
 requireSession().then((user) => {
   if (user) loadRecords();

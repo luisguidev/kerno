@@ -108,6 +108,27 @@ export function openModal(title, bodyHtml, setup) {
   return { close, root: backdrop };
 }
 
+export function autosizeTextarea(textarea, { maxLines = 12 } = {}) {
+  if (!textarea) return;
+  const styles = getComputedStyle(textarea);
+  const lineHeight = parseFloat(styles.lineHeight) || parseFloat(styles.fontSize) * 1.65;
+  const extra =
+    parseFloat(styles.paddingTop) +
+    parseFloat(styles.paddingBottom) +
+    parseFloat(styles.borderTopWidth) +
+    parseFloat(styles.borderBottomWidth);
+  const borders = parseFloat(styles.borderTopWidth) + parseFloat(styles.borderBottomWidth);
+  const singleLine = Math.ceil(lineHeight + extra);
+  const maxHeight = Math.ceil(lineHeight * maxLines + extra);
+  const placeholder = textarea.placeholder;
+  textarea.placeholder = "";
+  textarea.style.height = "auto";
+  const needed = Math.max(singleLine, Math.ceil(textarea.scrollHeight + borders));
+  textarea.placeholder = placeholder;
+  textarea.style.height = `${Math.min(needed, maxHeight)}px`;
+  textarea.style.overflowY = needed > maxHeight ? "auto" : "hidden";
+}
+
 export function setupAllocation({ root = document, target = null, selector, kind, onAllocate, ignoreSelector = "" }) {
   const source = typeof root === "string" ? document.querySelector(root) : root;
   if (!source) return;

@@ -39,6 +39,13 @@
   --danger: #ff4d63;
   --danger-soft: #1e0a0e;
 
+  --status-bad: #ff5a52;
+  --status-good: #3ddc84;
+  --status-info: #4da3ff;
+
+  --mode-rounds: #8aa4c8;
+  --mode-survival: #7fb59d;
+
   --divider: #ffffff;
   --divider-strong: #ffffff;
 
@@ -111,6 +118,13 @@
   --warning-soft: #f7e8c8;
   --danger: #b32f45;
   --danger-soft: #fae1e5;
+
+  --status-bad: #d93025;
+  --status-good: #188038;
+  --status-info: #1a73e8;
+
+  --mode-rounds: #5f7ea6;
+  --mode-survival: #4f8a72;
 
   --divider: #d8d6cd;
   --divider-strong: #bdb9ad;

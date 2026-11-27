@@ -61,6 +61,7 @@ class Area(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
     name: str
+    color_hex: str = Field(default="#94a3b8")
     created_at: datetime = Field(default_factory=utcnow)
 
 

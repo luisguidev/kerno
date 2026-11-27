@@ -91,11 +91,12 @@
         </section>
 
         <div class="feynman-workspace" style="margin-top:16px">
-          <aside class="card-picker">
+          <aside class="backlog" id="feynman-picker">
             <h2>Escolha um card</h2>
             <p>Arraste até a área de explicação ou clique para selecionar.</p>
-            <input id="card-filter" type="search" placeholder="Filtrar cards...">
-            <div id="card-groups" class="stack stack--tight" style="margin-top:12px"></div>
+            <input id="card-filter" class="backlog-search" type="search" placeholder="Buscar tópico, assunto ou matéria" aria-label="Buscar cards na fila">
+            <div id="card-filters" class="filter-row" role="group" aria-label="Filtrar cards por matéria"></div>
+            <div id="card-groups" class="stack stack--tight"></div>
           </aside>
 
           <div class="stack">
@@ -113,7 +114,7 @@
                   explicar sem jargão, simplifique antes de salvar &mdash; essa dificuldade é o
                   conteúdo do seu próximo estudo.
                 </p>
-                <textarea id="explanation" placeholder="Ex.: Imagine que a área é como cobrir o chão com ladrilhos..."></textarea>
+                <textarea id="explanation" class="textarea-autosize" rows="1" placeholder="Ex.: Imagine que a área é como cobrir o chão com ladrilhos..."></textarea>
               </div>
               <div class="form-actions editor-foot">
                 <button class="btn btn-primary" id="save-note" type="button">Salvar versão</button>
