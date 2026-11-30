@@ -154,7 +154,7 @@ DATABASE_URL=postgresql://kerno:<SENHA_LOCAL>@127.0.0.1:5434/kerno_db?sslmode=di
 
 ## Deploy: Vercel + Supabase
 
-O SQLite local não persiste em serverless. O projeto já tem `api/index.py` (ASGI nativo da Vercel), `vercel.json`, `requirements.txt` na raiz e normalização de URL Postgres. Em produção, `config.py` **rejeita** `DATABASE_URL` com SQLite — sem banco remoto o app nem importa.
+O projeto usa **Vercel Services**: dois serviços no mesmo projeto e domínio. `frontend` é estático (root `frontend/`) e serve HTML/CSS/JS em `/`, incluindo os assets em `/static/...` (arquivos fisicamente em `frontend/static/`). `backend` é o FastAPI (root `backend/`) e serve `/api/*` e `/health`. A Vercel repassa o path original ao serviço, então as rotas `/api/...` do FastAPI não precisam de prefixo novo. Em produção, `config.py` **rejeita** `DATABASE_URL` com SQLite — sem banco remoto o app nem importa. Localmente, com `frontend/` presente, o próprio FastAPI continua servindo tudo em uma porta.
 
 1. No Supabase, crie o projeto e pegue a URL **Transaction pooler** (porta `6543`). Exemplo:
    ```env
@@ -193,14 +193,14 @@ O SQLite local não persiste em serverless. O projeto já tem `api/index.py` (AS
    AI_TIMEOUT_SECONDS=45
    AI_RATE_LIMIT_PER_HOUR=10
    ```
-   `TRUST_PROXY=true` é essencial: sem ele o CSRF compara `Origin=https://...` com `public_origin=http://...` e todo POST devolve 403. Mantenha frontend e API no **mesmo domínio**: `frontend/js/api.js` usa `credentials: "same-origin"` e o CSP usa `connect-src 'self'`; separar domínios exige CORS, `SameSite=None; Secure` e ajuste do CSP. Não coloque `GEMINI_API_KEY` no frontend nem commite o `.env`. `.python-version` fixa Python 3.13 (mesmo do lock e do CI) e `.vercelignore` mantém `.env`, `*.db`, testes e caches fora do bundle.
+   `TRUST_PROXY=true` é essencial: sem ele o CSRF compara `Origin=https://...` com `public_origin=http://...` e todo POST devolve 403. Mantenha frontend e API no **mesmo domínio**: `frontend/static/js/api.js` usa `credentials: "same-origin"` e o CSP usa `connect-src 'self'`; separar domínios exige CORS, `SameSite=None; Secure` e ajuste do CSP. Não coloque `GEMINI_API_KEY` no frontend nem commite o `.env`. `.python-version` fixa Python 3.13 (mesmo do lock e do CI) e `.vercelignore` mantém `.env`, `*.db`, testes e caches fora do bundle.
 
 4. Faça o deploy (painel ou CLI):
    ```bash
    vercel
    vercel --prod
    ```
-   Os arquivos em `frontend/` são servidos pelo próprio FastAPI em `/static`; `vercel.json` direciona todas as rotas para `api/index.py` e define `maxDuration=60`. Como há middleware global, CSS/JS passam pela função em vez do CDN — em troca recebem CSP/HSTS. Se mover os estáticos para `public/`, replique esses headers no `vercel.json`. `AI_TIMEOUT_SECONDS` deve ficar bem abaixo de `maxDuration` para não devolver 504.
+   O `vercel.json` declara os serviços e as rewrites: `/health` e `/api/(.*)` vão para `backend`; todo o resto vai para `frontend`. O `maxDuration=60` ficou dentro do serviço `backend` (`app/main.py`). Não há **bindings**: o navegador chama a API por `/api/*` no mesmo domínio e nenhum código server-side chama o outro serviço. Os headers de segurança do site foram replicados no serviço estático, pois arquivos servidos pelo CDN não passam pelo middleware do FastAPI. Use `vercel dev` para subir os dois serviços juntos. `AI_TIMEOUT_SECONDS` deve ficar bem abaixo de `maxDuration` para não devolver 504.
 
 5. Valide no preview: `/`, `/cards.html`, `/static/js/api.js`, `/static/css/tokens.css`, `/favicon.ico`, `/health`, `/api/auth/me`. O `/health` agora faz `SELECT 1` e devolve **503** se o banco estiver indisponível. Confirme também um cadastro/login (cookies) e uma análise de IA com usuário liberado.
 
