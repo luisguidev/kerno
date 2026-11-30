@@ -3,7 +3,7 @@
   "services": {
     "frontend": {
       "root": "frontend",
-      "framework": null,
+      "framework": "static",
       "outputDirectory": ".",
       "headers": [
         {
