@@ -7,8 +7,8 @@ from sqlmodel import select
 
 from ..auth import current_user, require_ai_user
 from ..config import AI_RATE_LIMIT_PER_HOUR, GEMINI_MODEL
-from ..database import get_session
-from ..models import AIAnalysis, Assunto, FeynmanNote, StudyCard, Subject, User
+from ..database import get_session, lock_keys
+from ..models import AIAnalysis, AIUsage, Assunto, FeynmanNote, StudyCard, Subject, User
 from ..routes.cards import owned_card
 from ..schemas import AnalysisResult, NoteCreate, NoteOut
 from ..security import security_log
@@ -102,16 +102,27 @@ def analyze_note(
     if not clean_fragment(note.content):
         raise HTTPException(status_code=422, detail="A explicação está vazia")
 
-    # O limite usa as análises já concluídas, sem depender de tabela de jobs.
+    # Reserva atômica do limite: contagem + INSERT na mesma transação travada.
+    # A reserva é confirmada antes da chamada externa para não segurar lock de
+    # banco durante o Gemini; se a análise falhar, ela é devolvida.
+    lock_keys(db, f"kerno:ai:user:{user.id}")
     since = utcnow() - timedelta(hours=1)
     recent = db.exec(
         select(func.count())
-        .select_from(AIAnalysis)
-        .where(AIAnalysis.user_id == user.id, AIAnalysis.created_at >= since)
+        .select_from(AIUsage)
+        .where(AIUsage.user_id == user.id, AIUsage.created_at >= since)
     ).one()
     if recent >= AI_RATE_LIMIT_PER_HOUR:
         security_log("ai.rate_limited", request=request, user_id=user.id)
         raise HTTPException(status_code=429, detail="Limite de análises por hora atingido")
+    usage = AIUsage(user_id=user.id)
+    db.add(usage)
+    db.commit()
+    db.refresh(usage)
+
+    def release_usage() -> None:
+        db.delete(usage)
+        db.commit()
 
     try:
         result = get_provider().analyze(
@@ -126,6 +137,7 @@ def analyze_note(
                 "Não foi possível concluir a análise com a IA.", 502
             )
     except AIAnalysisError as exc:
+        release_usage()
         security_log("ai.analyze.failed", request=request, status=exc.status_code)
         detail = (
             str(exc)
@@ -133,6 +145,9 @@ def analyze_note(
             else "Não foi possível concluir a análise com a IA."
         )
         raise HTTPException(status_code=exc.status_code, detail=detail) from exc
+    except Exception:
+        release_usage()
+        raise
 
     db.add(
         AIAnalysis(

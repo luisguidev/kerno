@@ -230,11 +230,26 @@ const backlogTree = createCardTree({
     assunto: "kerno.backlog.assuntos.collapsed",
   },
   getSelectedId: () => state.selectedBacklogId,
-  cardExtraHtml: (card) =>
-    card.weekCount
+  cardExtraHtml: (card) => {
+    const schedule = card.weekCount
       ? `<small class="schedule-count">${card.weekCount} agendamento${card.weekCount > 1 ? "s" : ""} nesta semana</small>`
-      : "",
+      : "";
+    if (!isPlanning() || state.selectedBacklogId !== card.id) return schedule;
+    const days = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+    return `${schedule}
+      <div class="allocation-options" role="group" aria-label="Alocar este card em um dia da semana">
+        <small class="allocation-label">Alocar em</small>
+        ${days
+          .map(
+            (label, index) =>
+              `<button class="allocation-day" type="button" draggable="false" data-allocate-day="${index}">${label}</button>`
+          )
+          .join("")}
+      </div>`;
+  },
   draggable: () => isPlanning(),
+  showAreaDot: false,
+  showSubjectDot: false,
 });
 
 function renderBacklog() {
@@ -256,11 +271,21 @@ function renderBacklog() {
       renderBacklog();
     });
     element.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") element.click();
+      if (event.key === "Enter" && !event.target.closest("button")) element.click();
     });
     element.addEventListener("dragstart", (event) => {
       event.dataTransfer.setData("text/plain", JSON.stringify({ kind: "backlog", id }));
       event.dataTransfer.effectAllowed = "move";
+    });
+  });
+
+  root.querySelectorAll("[data-allocate-day]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const cardId = Number(button.closest("[data-card-id]")?.dataset.cardId);
+      const day = Number(button.dataset.allocateDay);
+      if (!Number.isFinite(cardId) || !Number.isFinite(day)) return;
+      allocateCard(cardId, day);
     });
   });
 }

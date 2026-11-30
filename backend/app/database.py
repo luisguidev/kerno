@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine, select
 
@@ -58,7 +58,7 @@ def migrate_allocations(target_engine: Engine) -> None:
         return
 
     with target_engine.begin() as connection:
-        if is_sqlite:
+        if target_engine.dialect.name == "sqlite":
             connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
             connection.exec_driver_sql(
                 """CREATE TABLE allocations_migration (
@@ -128,7 +128,7 @@ def migrate_topics(target_engine: Engine) -> None:
                 "ALTER TABLE study_cards RENAME COLUMN title TO topico"
             )
         if "assunto_id" not in columns:
-            reference = "" if is_sqlite else " REFERENCES assuntos(id)"
+            reference = "" if target_engine.dialect.name == "sqlite" else " REFERENCES assuntos(id)"
             connection.exec_driver_sql(
                 f"ALTER TABLE study_cards ADD COLUMN assunto_id INTEGER{reference}"
             )
@@ -209,6 +209,19 @@ def create_db_and_tables() -> None:
                 area.color_hex = subject.color_hex
                 session.add(area)
         session.commit()
+
+
+def lock_keys(db: Session, *keys: str) -> None:
+    """Serializa contagens de limite no Postgres; no SQLite nada é feito.
+
+    O lock é de transação: quem chama deve commitar (ou encerrar a sessão)
+    para liberá-lo. Mantê-lo apenas durante a contagem/inserção evita
+    segurar o lock enquanto uma chamada externa acontece.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    for key in sorted(set(keys)):
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": key})
 
 
 def get_session():

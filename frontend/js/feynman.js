@@ -89,6 +89,8 @@ const cardTree = createCardTree({
   getSelectedId: () => currentCard,
   draggable: () => true,
   allocationId: true,
+  showAreaDot: false,
+  showSubjectDot: false,
 });
 
 function renderPicker() {

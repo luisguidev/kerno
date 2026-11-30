@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Treine cálculo mental com sprints curtos e modo sobrevivência.">
+  <meta name="description" content="Treino de cálculo mental em breve.">
+  <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <title>Kerno · Cálculo mental</title>
   <script src="/static/js/theme.js"></script>
   <link rel="stylesheet" href="/static/css/tokens.css">
@@ -17,8 +18,8 @@
 <body>
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
   <div class="app-shell">
-    <aside class="app-rail" aria-label="Navegação principal">
-      <a class="brand" href="index.html">kerno</a>
+    <div class="drawer-backdrop" data-menu-close aria-hidden="true"></div>
+    <aside class="app-rail" id="app-drawer" aria-label="Navegação principal" aria-hidden="true">
       <nav class="rail-nav">
         <a href="index.html">Painel</a>
         <a href="cards.html">Cards</a>
@@ -26,20 +27,22 @@
         <a href="math.html">Cálculo</a>
       </nav>
       <div class="rail-foot">
-        <button class="btn btn-secondary rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
-          <span class="rail-action__icon" data-theme-icon>☾</span>
-          <span class="rail-action__label">Tema</span>
-        </button>
+        <button class="btn btn-small btn-danger rail-action" type="button" data-logout>Sair</button>
       </div>
     </aside>
 
     <div class="app-main">
       <header class="app-topbar">
-        <div class="topbar__crumb">Estudo <span>/</span> <strong data-crumb-current>Cálculo</strong></div>
+        <button class="brand brand--menu" type="button" data-menu-toggle aria-controls="app-drawer" aria-expanded="false" aria-label="Abrir menu">
+          <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span>kerno</span>
+        </button>
         <div class="topbar__actions">
-          <a class="btn btn-small btn-secondary" href="index.html">Ver semana</a>
           <span class="topbar-user" id="user-label">Carregando...</span>
-          <button class="btn btn-small btn-danger" type="button" data-logout>Sair</button>
+          <button class="btn btn-small btn-secondary rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
+            <span class="rail-action__icon" data-theme-icon>☾</span>
+            <span class="rail-action__label">Tema</span>
+          </button>
         </div>
       </header>
 
@@ -52,45 +55,8 @@
               Uma expressão, quatro respostas, sem distração. A velocidade entra na pontuação;
               a sequência de acertos é o que realmente conta.
             </p>
+            <p class="arena-working">Estamos trabalhando...</p>
           </header>
-
-          <section class="arena-card" id="config-card">
-            <div class="arena-config-head">
-              <div>
-                <p class="eyebrow">Modo</p>
-                <h2>Escolha o desafio</h2>
-              </div>
-            </div>
-            <div class="arena-mode-grid">
-              <div class="arena-mode" data-mode="fixed10">
-                <div class="arena-mode__head">
-                  <span class="arena-mode__name">Missão de cálculos</span>
-                  <div class="arena-stepper" id="count-control">
-                    <button class="btn btn-tertiary" id="count-down" type="button" aria-label="Diminuir quantidade de cálculos">−</button>
-                    <input id="question-count" type="number" min="1" max="100" step="1" value="10" inputmode="numeric" aria-label="Quantidade de cálculos, de 1 a 100">
-                    <button class="btn btn-tertiary" id="count-up" type="button" aria-label="Aumentar quantidade de cálculos">+</button>
-                  </div>
-                </div>
-                <span class="arena-mode__desc">Defina quantos cálculos quer resolver e responda um por vez até completar todos.</span>
-                <span class="arena-mode__record" data-record="fixed10">
-                  <small>recorde do modo</small>
-                  <span><strong data-record-score>—</strong> pts · <strong data-record-time>—</strong> · <strong data-record-rounds>—</strong> rounds</span>
-                  <small data-record-detail="—">Nenhuma partida finalizada</small>
-                </span>
-                <button class="btn btn-primary arena-mode__start" data-start-mode="fixed10" type="button">Iniciar</button>
-              </div>
-              <div class="arena-mode" data-mode="survival">
-                <span class="arena-mode__name">Sobrevivência</span>
-                <span class="arena-mode__desc">Resolva cálculos em sequência. O desafio termina no primeiro erro, então vá o mais longe que conseguir.</span>
-                <span class="arena-mode__record" data-record="survival">
-                  <small>recorde do modo</small>
-                  <span><strong data-record-score>—</strong> pts · <strong data-record-time>—</strong> · <strong data-record-rounds>—</strong> rounds</span>
-                  <small data-record-detail="—">Nenhuma partida finalizada</small>
-                </span>
-                <button class="btn btn-primary arena-mode__start" data-start-mode="survival" type="button">Iniciar</button>
-              </div>
-            </div>
-          </section>
 
           <section class="arena-card hidden" id="game-card">
             <div class="arena-meta">

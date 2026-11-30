@@ -4,17 +4,48 @@
   min-height: 100vh;
 }
 
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: var(--overlay);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+body.menu-open {
+  overflow: hidden;
+}
+
+body.menu-open .drawer-backdrop {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
 .app-rail {
   position: fixed;
   inset: 0 auto 0 0;
-  z-index: 40;
+  z-index: 60;
   display: flex;
   flex-direction: column;
   gap: 26px;
   width: 232px;
-  padding: 24px 16px;
+  padding: 72px 16px 24px;
   border-right: var(--border-thin);
   background: var(--surface);
+  transform: translateX(-100%);
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.18s ease;
+}
+
+body.menu-open .app-rail {
+  transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .brand {
@@ -28,18 +59,34 @@
   letter-spacing: -0.05em;
 }
 
-.brand::before {
-  content: "K";
+/* O "K" continua apenas na página de login; no app ele vira o ícone do menu. */
+.app-shell .brand::before {
+  content: none;
+}
+
+.brand--menu {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.menu-icon {
   display: grid;
-  place-items: center;
+  gap: 4px;
+  place-content: center;
   width: 30px;
   height: 30px;
   border-radius: var(--radius-sm);
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: 0.95rem;
-  font-weight: 900;
-  letter-spacing: 0;
+  background: var(--menu-icon-bg);
+}
+
+.menu-icon span {
+  display: block;
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--menu-icon-line);
 }
 
 .rail-nav {
@@ -105,33 +152,24 @@
 
 .app-main {
   min-width: 0;
-  margin-left: 232px;
 }
 
 .app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 70;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
-  padding: 16px 32px;
+  padding: 12px 32px;
   border-bottom: var(--border-thin);
   background: var(--bg);
 }
 
-.topbar__crumb {
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 650;
-}
-
-.topbar__crumb span {
-  margin: 0 7px;
-  color: var(--faint);
-}
-
-.topbar__crumb strong {
-  color: var(--text);
+.app-topbar .rail-action {
+  width: auto;
+  padding: 7px 9px;
 }
 
 .topbar__actions {
@@ -139,15 +177,18 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .topbar-user {
   min-width: 0;
+  max-width: 16ch;
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: 750;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .page {
@@ -801,54 +842,6 @@ body.auth-page {
 }
 
 @media (max-width: 900px) {
-  .app-rail {
-    position: sticky;
-    inset: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 10px 18px;
-    border-right: 0;
-    border-bottom: var(--border-thin);
-  }
-
-  .app-rail .brand {
-    padding: 0;
-  }
-
-  .rail-nav {
-    display: flex;
-    gap: 3px;
-    overflow-x: auto;
-  }
-
-  .rail-nav a {
-    white-space: nowrap;
-  }
-
-  .rail-foot {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin: 0 0 0 auto;
-    padding: 0;
-    border: 0;
-  }
-
-  .rail-action {
-    width: auto;
-    padding: 7px 9px;
-  }
-
-  .rail-action__icon {
-    width: auto;
-  }
-
-  .app-main {
-    margin-left: 0;
-  }
-
   .app-topbar,
   .page {
     padding-left: 18px;
@@ -869,6 +862,18 @@ body.auth-page {
 }
 
 @media (max-width: 640px) {
+  .app-topbar .rail-action__label {
+    display: none;
+  }
+
+  .topbar-user {
+    max-width: 10ch;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
   .week-grid {
     grid-template-columns: 1fr;
     overflow: visible;

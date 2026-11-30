@@ -23,6 +23,13 @@
   line-height: 1.7;
 }
 
+.arena-working {
+  margin-top: 8px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+}
+
 .arena-card {
   padding: 22px 0;
   border-top: 1px solid var(--divider);

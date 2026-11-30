@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Teste sua compreensão explicando cada card com palavras simples.">
+  <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <title>Kerno · Regra de Feynman</title>
   <script src="/static/js/theme.js"></script>
   <link rel="stylesheet" href="/static/css/tokens.css">
@@ -16,8 +17,8 @@
 <body>
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
   <div class="app-shell">
-    <aside class="app-rail" aria-label="Navegação principal">
-      <a class="brand" href="index.html">kerno</a>
+    <div class="drawer-backdrop" data-menu-close aria-hidden="true"></div>
+    <aside class="app-rail" id="app-drawer" aria-label="Navegação principal" aria-hidden="true">
       <nav class="rail-nav">
         <a href="index.html">Painel</a>
         <a href="cards.html">Cards</a>
@@ -25,20 +26,22 @@
         <a href="math.html">Cálculo</a>
       </nav>
       <div class="rail-foot">
-        <button class="btn btn-secondary rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
-          <span class="rail-action__icon" data-theme-icon>☾</span>
-          <span class="rail-action__label">Tema</span>
-        </button>
+        <button class="btn btn-small btn-danger rail-action" type="button" data-logout>Sair</button>
       </div>
     </aside>
 
     <div class="app-main">
       <header class="app-topbar">
-        <div class="topbar__crumb">Estudo <span>/</span> <strong data-crumb-current>Feynman</strong></div>
+        <button class="brand brand--menu" type="button" data-menu-toggle aria-controls="app-drawer" aria-expanded="false" aria-label="Abrir menu">
+          <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span>kerno</span>
+        </button>
         <div class="topbar__actions">
-          <a class="btn btn-small btn-secondary" href="cards.html">Ver cards</a>
           <span class="topbar-user" id="user-label">Carregando...</span>
-          <button class="btn btn-small btn-danger" type="button" data-logout>Sair</button>
+          <button class="btn btn-small btn-secondary rail-action" type="button" data-theme-toggle aria-label="Ativar tema escuro" title="Tema escuro">
+            <span class="rail-action__icon" data-theme-icon>☾</span>
+            <span class="rail-action__label">Tema</span>
+          </button>
         </div>
       </header>
 

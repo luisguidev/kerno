@@ -46,6 +46,8 @@ export function createCardTree({
   cardExtraHtml = () => "",
   draggable = () => false,
   allocationId = false,
+  showAreaDot = true,
+  showSubjectDot = true,
 }) {
   const areasCollapsed = collapsedAreas || new Set();
   const subjectsCollapsed = collapsedSubjects || new Set();
@@ -177,7 +179,7 @@ export function createCardTree({
                   aria-expanded="${areaOpen}"
                   style="--tile-color:${escapeHtml(area.color)}">
             <span class="tree-chevron">${areaOpen ? "▾" : "▸"}</span>
-            <span class="area-dot" style="background:${escapeHtml(area.color)}"></span>
+            ${showAreaDot ? `<span class="area-dot" style="background:${escapeHtml(area.color)}"></span>` : ""}
             ${escapeHtml(area.name)} <span class="area-count">${areaCount}</span>
           </button>
           ${areaOpen
@@ -195,7 +197,7 @@ export function createCardTree({
                               data-tree-toggle="subject" data-tree-id="${subject.id}"
                               aria-expanded="${subjectOpen}">
                         <span class="tree-chevron">${subjectOpen ? "▾" : "▸"}</span>
-                        <span class="dot" style="background:${escapeHtml(subject.color)}"></span>
+                        ${showSubjectDot ? `<span class="dot" style="background:${escapeHtml(subject.color)}"></span>` : ""}
                         ${escapeHtml(subject.name)} <span class="area-count">${subjectCount}</span>
                       </button>
                       ${subjectOpen

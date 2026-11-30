@@ -60,6 +60,35 @@ function initTheme() {
     if (media.addEventListener) media.addEventListener("change", onChange);
     else if (media.addListener) media.addListener(onChange);
   }
+
+  setupMenu();
+}
+
+function setupMenu() {
+  const toggle = document.querySelector("[data-menu-toggle]");
+  const drawer = document.getElementById("app-drawer");
+  const backdrop = document.querySelector("[data-menu-close]");
+  if (!toggle || !drawer) return;
+
+  const setOpen = (open) => {
+    document.body.classList.toggle("menu-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
+    drawer.setAttribute("aria-hidden", String(!open));
+    if (open) drawer.querySelector("a, button")?.focus();
+    else toggle.focus();
+  };
+
+  toggle.addEventListener("click", () => {
+    setOpen(!document.body.classList.contains("menu-open"));
+  });
+  backdrop?.addEventListener("click", () => setOpen(false));
+  drawer.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => setOpen(false));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && document.body.classList.contains("menu-open")) setOpen(false);
+  });
 }
 
 if (document.readyState === "loading") {

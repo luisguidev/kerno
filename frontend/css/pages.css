@@ -252,4 +252,26 @@
   .focus-header {
     align-items: stretch;
   }
+
+  .focus-panel .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .focus-panel .stats-row .stat {
+    min-width: 0;
+    padding: 8px 4px;
+  }
+
+  .focus-panel .stats-row .stat strong {
+    font-size: 1.1rem;
+  }
+
+  .focus-panel .stats-row .stat span {
+    margin-top: 2px;
+    font-size: 0.58rem;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
 }

@@ -101,8 +101,15 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "50"))
 AI_RATE_LIMIT_PER_HOUR = int(os.getenv("AI_RATE_LIMIT_PER_HOUR", "10"))
 
-if VERCEL and not os.getenv("DATABASE_URL"):
-    raise RuntimeError("DATABASE_URL é obrigatório na Vercel")
+def validate_database_url() -> None:
+    if IS_PRODUCTION and DATABASE_URL.startswith("sqlite"):
+        raise RuntimeError(
+            "DATABASE_URL Postgres é obrigatório em produção/Vercel "
+            "(o filesystem é efêmero e SQLite não persiste)"
+        )
+
+
+validate_database_url()
 if AI_ENABLED and AI_PROVIDER != "gemini":
     raise RuntimeError(f"Provedor de IA não suportado: {AI_PROVIDER}")
 if AI_ENABLED and not GEMINI_API_KEY:

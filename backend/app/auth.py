@@ -19,7 +19,7 @@ from .config import (
     DEFAULT_SUBJECTS,
     SESSION_MAX_AGE_DAYS,
 )
-from .database import get_session
+from .database import get_session, lock_keys
 from .models import AuthAttempt
 from .models import Session as SessionModel
 from .models import Subject, User
@@ -116,6 +116,14 @@ def enforce_auth_limit(
 ) -> None:
     if limit <= 0:
         return
+    # No Postgres, a contagem e o registro da tentativa precisam da mesma
+    # transação travada; sem isso, instâncias serverless paralelas poderiam
+    # ultrapassar o limite antes de qualquer INSERT ser confirmado.
+    lock_keys(
+        db,
+        f"kerno:auth:{kind}:user:{username}",
+        f"kerno:auth:{kind}:ip:{ip_hash}",
+    )
     since = utcnow() - timedelta(minutes=minutes)
     if len(_attempts_since(db, kind, since, username, ip_hash, failed_only)) >= limit:
         security_log("auth.rate_limited", username=username, kind=kind)

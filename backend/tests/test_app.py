@@ -354,9 +354,6 @@ def test_card_status_is_not_user_editable(client):
 
 
 def test_allocation_migration_is_idempotent(tmp_path):
-    from app.database import is_sqlite
-
-    assert is_sqlite
     target_engine = create_engine(
         f"sqlite:///{ (tmp_path / 'antigo.db').as_posix() }"
     )
@@ -787,7 +784,7 @@ def test_gemini_analysis_is_persisted(client, engine, monkeypatch):
         assert db.get(StudyCard, card["id"]).status == "backlog"
 
 
-def test_ai_rate_limit_uses_saved_analyses(client, engine, monkeypatch):
+def test_ai_rate_limit_uses_reservations(client, engine, monkeypatch):
     monkeypatch.setattr(auth_module, "AI_ENABLED", True)
     monkeypatch.setattr(feynman_module, "AI_RATE_LIMIT_PER_HOUR", 1)
     register(client, "aluno_limite")
@@ -810,6 +807,39 @@ def test_ai_rate_limit_uses_saved_analyses(client, engine, monkeypatch):
     assert client.post(f"/api/ai/analyze/{note['id']}").status_code == 200
     limited = client.post(f"/api/ai/analyze/{note['id']}")
     assert limited.status_code == 429
+
+
+def test_failed_ai_analysis_releases_rate_limit(client, engine, monkeypatch):
+    from app.services import ai as ai_service
+
+    monkeypatch.setattr(auth_module, "AI_ENABLED", True)
+    monkeypatch.setattr(feynman_module, "AI_RATE_LIMIT_PER_HOUR", 1)
+    register(client, "aluno_erro_limite")
+    enable_ai_for(engine, "aluno_erro_limite")
+    card = create_card(client)
+    note = client.post(
+        f"/api/cards/{card['id']}/notes", json={"content": "Explicação simples"}
+    ).json()
+
+    class FlakyProvider:
+        calls = 0
+
+        def analyze(self, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                raise ai_service.AIAnalysisError("falha temporária")
+            return AnalysisResult(
+                score=8,
+                strengths="Clareza",
+                improvements="Exemplo",
+                recommendations="Praticar",
+            )
+
+    provider = FlakyProvider()
+    monkeypatch.setattr(feynman_module, "get_provider", lambda: provider)
+    assert client.post(f"/api/ai/analyze/{note['id']}").status_code == 502
+    retry = client.post(f"/api/ai/analyze/{note['id']}")
+    assert retry.status_code == 200, retry.text
 
 
 def test_gemini_provider_uses_structured_output(monkeypatch):
@@ -883,8 +913,34 @@ def test_database_setup_flag(monkeypatch):
     assert config_module.should_setup_database() is False
 
 
+def test_production_rejects_sqlite_database(monkeypatch):
+    monkeypatch.setattr(config_module, "IS_PRODUCTION", True)
+    monkeypatch.setattr(config_module, "DATABASE_URL", "sqlite:///study.db")
+    with pytest.raises(RuntimeError, match="Postgres"):
+        config_module.validate_database_url()
+
+    monkeypatch.setattr(
+        config_module, "DATABASE_URL", "postgresql+psycopg://host/kerno"
+    )
+    config_module.validate_database_url()
+
+
 def test_health_endpoint(client):
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_health_reports_database_failure(client):
+    class BrokenSession:
+        def exec(self, statement):
+            raise RuntimeError("banco indisponível")
+
+    def broken_session():
+        yield BrokenSession()
+
+    app.dependency_overrides[get_session] = broken_session
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Banco indisponível"}
 
 
 def test_security_headers_and_page_allowlist(client):

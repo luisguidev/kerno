@@ -54,7 +54,8 @@ function updateStreakHeader() {
 
 function showOnly(visibleId) {
   for (const id of ["config-card", "game-card", "summary-card"]) {
-    document.getElementById(id).classList.toggle("hidden", id !== visibleId);
+    const section = document.getElementById(id);
+    if (section) section.classList.toggle("hidden", id !== visibleId);
   }
 }
 
@@ -300,17 +301,18 @@ async function exitSession() {
 const questionCountInput = document.getElementById("question-count");
 
 function clampQuestionCount(value) {
-  const parsed = Number(value);
+  const parsed = Number(value ?? 10);
   const safe = Number.isFinite(parsed) ? Math.trunc(parsed) : 10;
   return Math.min(100, Math.max(1, safe));
 }
 
 function stepQuestionCount(delta) {
+  if (!questionCountInput) return;
   questionCountInput.value = String(clampQuestionCount(Number(questionCountInput.value) + delta));
 }
 
-document.getElementById("count-down").addEventListener("click", () => stepQuestionCount(-1));
-document.getElementById("count-up").addEventListener("click", () => stepQuestionCount(1));
+document.getElementById("count-down")?.addEventListener("click", () => stepQuestionCount(-1));
+document.getElementById("count-up")?.addEventListener("click", () => stepQuestionCount(1));
 
 document.querySelectorAll("[data-start-mode]").forEach((button) => {
   button.addEventListener("click", async () => {
@@ -328,8 +330,8 @@ document.getElementById("alternatives").addEventListener("click", (event) => {
 });
 
 async function startSession(mode = state.mode) {
-  const questionCount = clampQuestionCount(questionCountInput.value);
-  questionCountInput.value = String(questionCount);
+  const questionCount = clampQuestionCount(questionCountInput?.value ?? 10);
+  if (questionCountInput) questionCountInput.value = String(questionCount);
   if (!state.records) await loadRecords();
   state.baselineRecords = state.records;
 

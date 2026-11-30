@@ -76,8 +76,8 @@ svg {
 }
 
 ::selection {
-  background: var(--primary-soft);
-  color: var(--text);
+  background: var(--selection-bg);
+  color: var(--selection-text);
 }
 
 .hidden {

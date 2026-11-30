@@ -58,6 +58,12 @@
   box-shadow: none;
 }
 
+/* A gaveta usa o mesmo fundo da página para não criar uma superfície estranha. */
+.app-shell .app-rail {
+  border-right: var(--border-thin);
+  background: var(--bg);
+}
+
 .app-shell .rail-nav a + a {
   border-top: var(--border-thin);
 }

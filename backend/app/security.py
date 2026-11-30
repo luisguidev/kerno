@@ -29,6 +29,13 @@ def security_log(event: str, *, request: Optional[Request] = None, **fields: Any
 def client_ip_hash(request: Request) -> str:
     """Identificador de rede para rate limit, sem guardar o IP em texto."""
     address = request.client.host if request.client else "unknown"
-    if TRUST_PROXY and request.headers.get("x-forwarded-for"):
-        address = request.headers["x-forwarded-for"].split(",", 1)[0].strip()
+    if TRUST_PROXY:
+        # A Vercel define x-vercel-forwarded-for; nesse header o primeiro valor é o cliente.
+        vercel_ip = request.headers.get("x-vercel-forwarded-for")
+        forwarded = request.headers.get("x-forwarded-for")
+        if vercel_ip:
+            address = vercel_ip.split(",", 1)[0].strip()
+        elif forwarded:
+            # No x-forwarded-for genérico, o último valor é inserido pelo proxy confiável.
+            address = forwarded.split(",")[-1].strip()
     return hashlib.sha256(address.encode("utf-8")).hexdigest()[:32]

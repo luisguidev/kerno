@@ -131,6 +131,16 @@ class FeynmanNote(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class AIUsage(SQLModel, table=True):
+    """Reserva atômica por análise de IA, usada apenas para rate limit."""
+
+    __tablename__ = "ai_usage"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 class AIAnalysis(SQLModel, table=True):
     __tablename__ = "ai_analyses"
 

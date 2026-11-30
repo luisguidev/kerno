@@ -135,15 +135,32 @@ python -m ruff check .
 
 Rode na raiz do repositório. Os testes usam o `pytest.ini` para encontrar `backend/app` em Linux, macOS e Windows.
 
+## Banco local (Docker)
+
+```bash
+docker run -d --name kerno_db --restart unless-stopped \
+  -e POSTGRES_USER=kerno -e POSTGRES_PASSWORD=<SENHA_LOCAL> \
+  -e POSTGRES_DB=kerno_db -p 127.0.0.1:5434:5432 \
+  -v kerno_db_data:/var/lib/postgresql/data postgres:16-alpine
+```
+
+A URL correspondente vai no `.env` (que é ignorado pelo Git); a senha real está apenas lá:
+
+```env
+DATABASE_URL=postgresql://kerno:<SENHA_LOCAL>@127.0.0.1:5434/kerno_db?sslmode=disable
+```
+
+`sslmode=disable` é necessário apenas no Docker local; em produção o código força `sslmode=require`. Depois de subir o container, rode `cd backend && python setup_db.py` uma vez.
+
 ## Deploy: Vercel + Supabase
 
-O SQLite local não persiste em serverless. O projeto já tem `api/index.py` (ASGI nativo da Vercel), `vercel.json`, `requirements.txt` na raiz e normalização de URL Postgres.
+O SQLite local não persiste em serverless. O projeto já tem `api/index.py` (ASGI nativo da Vercel), `vercel.json`, `requirements.txt` na raiz e normalização de URL Postgres. Em produção, `config.py` **rejeita** `DATABASE_URL` com SQLite — sem banco remoto o app nem importa.
 
 1. No Supabase, crie o projeto e pegue a URL **Transaction pooler** (porta `6543`). Exemplo:
    ```env
    DATABASE_URL=postgresql://postgres.<REF>:<SENHA_URLENCODED>@aws-0-<REGIAO>.pooler.supabase.com:6543/postgres?pgbouncer=true
    ```
-   O código converte `postgres://` para `postgresql+psycopg://` e garante `sslmode=require`. Se a senha tiver `@`, `#`, `?` ou `/`, use a versão URL-encoded.
+   O código converte `postgres://` para `postgresql+psycopg://`, garante `sslmode=require` e usa `prepare_threshold=None` para funcionar com o PgBouncer. Se a senha tiver `@`, `#`, `?` ou `/`, use a versão URL-encoded. Use a mesma região do banco para a função e mantenha `DB_POOL_SIZE=1` (cada instância serverless tem seu próprio pool).
 
 2. Crie as tabelas **uma vez** antes de publicar. Use a URL de conexão direta do Supabase (porta `5432`) para DDL:
 
@@ -158,31 +175,37 @@ O SQLite local não persiste em serverless. O projeto já tem `api/index.py` (AS
    python setup_db.py
    ```
 
-   Isso roda `create_all` e normaliza as áreas antigas. Se você vinha da versão com worker, a tabela antiga `ai_jobs` pode continuar no banco — ela simplesmente não é mais usada (o `create_all` não remove tabelas).
+   Isso roda `create_all` e cria as tabelas, incluindo `ai_usage` (reserva atômica do limite de IA). Não deixe `DB_SETUP_ON_STARTUP=true` na Vercel: DDL concorrente em cold start é arriscado. Se você vinha da versão com worker, a tabela antiga `ai_jobs` pode continuar no banco — ela não é mais usada.
 
-3. Na Vercel, configure o Root Directory como a raiz do repositório e as variáveis:
+3. Na Vercel, configure o Root Directory como a raiz do repositório e as variáveis em **Production e Preview**:
    ```env
    DATABASE_URL=<URL transaction pooler com pgbouncer=true>
    DB_SETUP_ON_STARTUP=false
-   APP_TIMEZONE=America/Sao_Paulo
+   FRONTEND_DIR=
+   ENVIRONMENT=production
+   TRUST_PROXY=true
    COOKIE_SECURE=true
+   ALLOWED_ORIGINS=https://seu-dominio.vercel.app
+   APP_TIMEZONE=America/Sao_Paulo
    AI_ENABLED=true
    GEMINI_API_KEY=<chave do Google AI Studio>
    GEMINI_MODEL=gemini-3.8-flash
-   AI_TIMEOUT_SECONDS=50
+   AI_TIMEOUT_SECONDS=45
    AI_RATE_LIMIT_PER_HOUR=10
    ```
-   Não coloque `GEMINI_API_KEY` no frontend nem commite o `.env`.
+   `TRUST_PROXY=true` é essencial: sem ele o CSRF compara `Origin=https://...` com `public_origin=http://...` e todo POST devolve 403. Mantenha frontend e API no **mesmo domínio**: `frontend/js/api.js` usa `credentials: "same-origin"` e o CSP usa `connect-src 'self'`; separar domínios exige CORS, `SameSite=None; Secure` e ajuste do CSP. Não coloque `GEMINI_API_KEY` no frontend nem commite o `.env`. `.python-version` fixa Python 3.13 (mesmo do lock e do CI) e `.vercelignore` mantém `.env`, `*.db`, testes e caches fora do bundle.
 
 4. Faça o deploy (painel ou CLI):
    ```bash
    vercel
    vercel --prod
    ```
-   Os arquivos em `frontend/` são servidos pelo próprio FastAPI em `/static`; `vercel.json` direciona todas as rotas para `api/index.py` e define `maxDuration=60` (a análise do Gemini é síncrona e precisa desse tempo).
+   Os arquivos em `frontend/` são servidos pelo próprio FastAPI em `/static`; `vercel.json` direciona todas as rotas para `api/index.py` e define `maxDuration=60`. Como há middleware global, CSS/JS passam pela função em vez do CDN — em troca recebem CSP/HSTS. Se mover os estáticos para `public/`, replique esses headers no `vercel.json`. `AI_TIMEOUT_SECONDS` deve ficar bem abaixo de `maxDuration` para não devolver 504.
 
-5. Valide com `GET https://<seu-app>.vercel.app/health` e faça uma análise de teste com um usuário liberado.
+5. Valide no preview: `/`, `/cards.html`, `/static/js/api.js`, `/static/css/tokens.css`, `/favicon.ico`, `/health`, `/api/auth/me`. O `/health` agora faz `SELECT 1` e devolve **503** se o banco estiver indisponível. Confirme também um cadastro/login (cookies) e uma análise de IA com usuário liberado.
 
-6. O banco local `backend/data/study.db` **não** é copiado automaticamente. Se quiser preservar os dados de teste, exporte antes e importe no Postgres. Para produção, comece com um banco limpo e crie os usuários novamente.
+6. O banco local `backend/data/study.db` **não** é copiado automaticamente. Para produção comece com um banco limpo e crie os usuários novamente. Se precisar levar dados de teste, exporte/importe manualmente — não existe script automático.
 
-7. Mudanças futuras de schema devem virar migrações versionadas. Por ora, `setup_db.py` é o ponto único de criação do schema; não deixe `DB_SETUP_ON_STARTUP=true` na Vercel.
+7. Os limites de login/cadastro e de análise são atômicos no Postgres (`pg_advisory_xact_lock`): a contagem e a gravação da tentativa/reserva acontecem na mesma transação. Em SQLite os testes seguem sem lock.
+
+8. Mudanças futuras de schema devem virar migrações versionadas (Alembic). Por ora, `setup_db.py` é o ponto único de criação do schema. Limpeza de sessões expiradas e `auth_attempts` antigos precisa de um agendador externo (Vercel Cron ou `pg_cron`), nunca de uma thread dentro da função.

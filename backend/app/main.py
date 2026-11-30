@@ -3,9 +3,11 @@ from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlmodel import Session
 
 from . import auth
 from .config import (
@@ -17,7 +19,7 @@ from .config import (
     TRUST_PROXY,
     should_setup_database,
 )
-from .database import create_db_and_tables
+from .database import create_db_and_tables, get_session
 from .routes import areas, assuntos, cards, feynman, math_game, subjects, weeks
 from .security import security_log
 
@@ -155,8 +157,20 @@ async def unhandled_exception(request: Request, exc: Exception):
 
 
 @app.get("/health", include_in_schema=False)
-def health():
+def health(session: Session = Depends(get_session)):
+    try:
+        session.exec(text("SELECT 1")).one()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Banco indisponível")
     return {"status": "ok"}
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    target = FRONTEND_DIR / "favicon.ico"
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Ícone não encontrado")
+    return FileResponse(target, media_type="image/x-icon")
 
 
 @app.get("/", include_in_schema=False)
