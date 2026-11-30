@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Optional
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
@@ -7,13 +8,16 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(BASE_DIR.parent / ".env")
 _front_end_override = os.getenv("FRONTEND_DIR")
-FRONTEND_DIR = (
+FRONTEND_DIR: Optional[Path] = (
     Path(_front_end_override).expanduser()
     if _front_end_override
     else Path(__file__).resolve().parents[2] / "frontend"
 ).resolve()
+# No deploy em services o bundle do backend não contém frontend/: as páginas
+# são servidas pelo serviço estático. Localmente o diretório existe e o
+# FastAPI continua servindo tudo em uma única porta.
 if not FRONTEND_DIR.is_dir():
-    raise RuntimeError(f"FRONTEND_DIR inválido: {FRONTEND_DIR}")
+    FRONTEND_DIR = None
 
 # `.as_posix()` mantém a URL válida tanto em Linux quanto em Windows (barras "/").
 DEFAULT_DATABASE_URL = f"sqlite:///{ (BASE_DIR / 'data' / 'study.db').as_posix() }"

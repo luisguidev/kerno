@@ -1,5 +1,6 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -71,7 +72,10 @@ app.include_router(feynman.notes_router)
 app.include_router(feynman.router)
 app.include_router(math_game.router)
 
-app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+if FRONTEND_DIR is not None:
+    # No Vercel Services esse diretório fica no serviço estático; em dev/local
+    # o backend continua servindo as páginas e os assets em uma única porta.
+    app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
 
 def public_origin(request: Request) -> str:
@@ -165,25 +169,30 @@ def health(session: Session = Depends(get_session)):
     return {"status": "ok"}
 
 
+def _frontend_file(name: str) -> Path:
+    if FRONTEND_DIR is None:
+        raise HTTPException(status_code=404, detail="Página não encontrada")
+    root = FRONTEND_DIR.resolve()
+    target = (root / name).resolve()
+    if not target.is_file() or not target.is_relative_to(root):
+        raise HTTPException(status_code=404, detail="Página não encontrada")
+    return target
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
-    target = FRONTEND_DIR / "favicon.ico"
-    if not target.is_file():
+    if FRONTEND_DIR is None:
         raise HTTPException(status_code=404, detail="Ícone não encontrado")
-    return FileResponse(target, media_type="image/x-icon")
+    return FileResponse(FRONTEND_DIR / "favicon.ico", media_type="image/x-icon")
 
 
 @app.get("/", include_in_schema=False)
 def index():
-    return FileResponse(FRONTEND_DIR / "index.html")
+    return FileResponse(_frontend_file("index.html"))
 
 
 @app.get("/{page}.html", include_in_schema=False)
 def page(page: str):
     if page not in PAGES:
         raise HTTPException(status_code=404, detail="Página não encontrada")
-    root = FRONTEND_DIR.resolve()
-    target = (root / f"{page}.html").resolve()
-    if not target.is_file() or not target.is_relative_to(root):
-        raise HTTPException(status_code=404, detail="Página não encontrada")
-    return FileResponse(target)
+    return FileResponse(_frontend_file(f"{page}.html"))

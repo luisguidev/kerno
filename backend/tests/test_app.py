@@ -10,6 +10,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from app import auth as auth_module
 from app import config as config_module
+from app import main as main_module
 from app.database import get_session, migrate_allocations, migrate_topics
 from app.main import app
 from app.models import AIAnalysis, Allocation, ReviewCompletion, StudyCard, User
@@ -953,6 +954,13 @@ def test_security_headers_and_page_allowlist(client):
     assert client.get("/index.html").status_code == 200
     assert client.get("/naoexiste.html").status_code == 404
     assert client.get("/static/.env").status_code == 404
+
+
+def test_pages_are_optional_in_backend_service(client, monkeypatch):
+    monkeypatch.setattr(main_module, "FRONTEND_DIR", None)
+    assert client.get("/index.html").status_code == 404
+    assert client.get("/favicon.ico").status_code == 404
+    assert client.get("/health").status_code == 200
 
 
 def test_csrf_rejects_cross_site_state_changes(client):
